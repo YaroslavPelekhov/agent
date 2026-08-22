@@ -1,41 +1,85 @@
-# Decision-Impact Retrieval under Semantic–Utility Mismatch
+# When Similarity Misleads
 
-This repository is a controlled, reproducible study of a simple question: under a fixed memory budget, should a transformer agent retrieve experiences because they *describe* something similar, or because they are predicted to change the current *decision* usefully?
+## Decision-impact retrieval for budgeted lifelong agents
 
-The textual environment independently controls surface topic and a project convention that determines which of four tools is correct. In the aligned regime, topic similarity predicts the useful memory. In the mismatched regime, similar topics may require different tools and dissimilar topics may share a convention.
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![Tests](https://github.com/YaroslavPelekhov/agent/actions/workflows/ci.yml/badge.svg)](https://github.com/YaroslavPelekhov/agent/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2E7D32.svg)](LICENSE)
+[![Artifact audit](https://img.shields.io/badge/artifact%20audit-PASS-0B7A75.svg)](artifacts/main/integrity_audit.json)
 
-The proposed **Decision-Impact Retrieval (DIR)** is a 4.4M-parameter BERT cross-encoder trained on disjoint synthetic interaction logs. A pair is labeled useful only when applying the stored feedback action to the paired query would be correct. At evaluation, the model and its decay hyperparameter are frozen. All methods receive the same FIFO persistent bank of `B` experiences and place exactly `k` retrieved experiences in the transformer's runtime context.
+What should a lifelong agent remember when the most similar past episode is not the one that helps its next decision?
 
-Compared methods:
+This repository provides a controlled, fully auditable test of that question. It compares **Decision-Impact Retrieval (DIR)** with semantic retrieval in a sequential textual environment where descriptive similarity and action utility can be independently varied. Every method receives the same FIFO memory bank and the same `k=5` context slots.
 
-- `semantic`: cosine retrieval with the same frozen pretrained transformer backbone;
-- `recency`: the `k` newest experiences;
-- `random`: random experiences from the same bank;
-- `decision`: DIR, the proposed decision-utility cross-encoder;
-- `temporal_decision`: DIR with development-selected time decay;
-- `oracle` and `no_memory`: upper and lower diagnostic controls.
+> **Headline result.** Against a matched 4.39M-parameter descriptive cross-encoder, DIR is **6.5 percentage points worse** when description and utility are aligned, but **61.1 points better** under maximal mismatch. The paired difference-in-differences is **+67.7 points**, 95% bootstrap CI **[65.5, 69.7]**.
 
-## Reproduce
+![Accuracy under controlled semantic-utility mismatch](artifacts/main/mismatch_accuracy.png)
 
-Python 3.11 and a CUDA GPU are recommended. The specified base model is downloaded from Hugging Face on first use.
+### Why the comparison is hard to dismiss
+
+| Design requirement | Implementation |
+|---|---|
+| Matched learnable control | Utility and descriptive retrievers use the same tiny BERT, 12,000 training pairs, 2,000 validation pairs, 3 epochs, and inference budget. |
+| Lexical holdout | Training uses coded convention templates; all evaluated sessions use unseen uncoded wording. |
+| Controlled identification | A single intervention parameter changes topic-rule coupling while holding action rules, model capacity, bank size, and context slots fixed. |
+| Independent uncertainty | All intervals are paired over 12 held-out session seeds, not over correlated token-level or timestep rows. |
+| Frozen selection | Temporal decay is selected only on four development seeds; model training, development, and evaluation seeds are disjoint. |
+| Auditable evidence | 319,872 decision rows, seed summaries, tests, manifests, model weights, hashes, and figures are retained. |
+
+### Core results
+
+| Semantic-utility mismatch | Descriptive XE | Semantic cosine | DIR |
+|---:|---:|---:|---:|
+| 0.00 (aligned) | **98.9%** | 92.2% | 92.3% |
+| 0.50 | 50.0% | 48.6% | **88.7%** |
+| 1.00 (decoupled) | 26.1% | 25.7% | **87.2%** |
+
+The mechanism moves with the outcome. At maximal mismatch, DIR retains a mean rule-score Spearman correlation of **0.489**, while the matched descriptive model collapses to **0.016**. Its retrieved rule precision is **0.630** versus **0.131** for the descriptive model.
+
+### Study map
+
+```text
+past feedback bank (B)       current text query
+          |                         |
+          +-------- pair scorer ----+
+                     |
+        semantic / descriptive / decision-impact
+                     |
+              top-k memories (k=5)
+                     |
+          evidence-weighted action decision
+                     |
+            accuracy, regret, mechanism
+```
+
+### Reproduce
+
+Python 3.10+ is supported; a CUDA GPU is recommended. The base model is downloaded from Hugging Face on first use.
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+source .venv/bin/activate             # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
 python -m pytest
-python -m decision_memory.experiment --config configs/main.json --output artifacts/main
+python -m decision_memory.experiment --config configs/main.json --output artifacts/main --force-train
+python -m decision_memory.audit --config configs/main.json --artifacts artifacts/main
+python scripts/build_release_artifacts.py
 ```
 
-The run writes per-decision rows, seed-level summaries, paired bootstrap tests, figures, the model-development audit, and an environment manifest under `artifacts/main/`. Test seeds are disjoint from transformer training (`1701/2701`) and time-decay development seeds (`9001+`).
+The retained CUDA run took 18.0 minutes on an NVIDIA RTX 4070 Ti SUPER. A lightweight test suite does not download or train a transformer.
 
-## Protocol boundaries
+### Research artifact
 
-- The latent rule and true action are used only by the environment/evaluator and to create development labels. They are unavailable to all non-oracle methods at test time.
-- Every retrieved memory index is earlier than the query and at most `B` steps old.
-- Training, decay selection, and reported test seeds are disjoint.
-- The main claim is a paired interaction: `DIR - semantic` should be near zero when aligned and positive when mismatch is high.
-- The independent boundary hypothesis is that unqualified decision equivalence becomes stale under rule drift; time-aware DIR should improve the first `B` post-drift decisions.
+- [Research report](REPORT.md) - full argument, estimands, results, mechanism checks, and limitations.
+- [Frozen protocol](PROTOCOL.md) - interventions, partitions, primary contrasts, and claim boundaries.
+- [Reproducibility guide](REPRODUCIBILITY.md) - exact commands and evidence map.
+- [Model and data cards](CARDS.md) - intended use, data generation, risks, and non-claims.
+- [Camera-ready PDF](output/pdf/decision_impact_memory_report.pdf) - typeset report with figures and tables.
+- [`artifacts/main/integrity_audit.json`](artifacts/main/integrity_audit.json) - release hashes and invariant checks.
 
-See [REPORT.md](REPORT.md) for the research report after reproducing the retained run.
+### Scope
+
+This is a controlled synthetic identification study, not evidence that DIR is universally superior in open-world assistants. The supported claim is narrower and more useful: when descriptive similarity is deliberately decoupled from decision utility, a matched decision-supervised retriever degrades far less; when the two are aligned, descriptive retrieval is preferable. Under abrupt rule drift, unconditional time decay helps only in the severe early-drift regime, motivating drift-gated retrieval rather than universal recency.
+
+If you use this artifact, cite the metadata in [`CITATION.cff`](CITATION.cff).

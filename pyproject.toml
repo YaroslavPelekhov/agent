@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "decision-memory-research"
-version = "0.1.0"
-description = "Controlled study of decision-centric versus semantic memory for transformer agents"
+version = "0.2.0"
+description = "Controlled study of decision-impact versus descriptive retrieval for lifelong agents"
 requires-python = ">=3.10"
 dependencies = [
   "numpy>=1.24",
@@ -25,4 +25,3 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-

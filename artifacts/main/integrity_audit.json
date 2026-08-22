@@ -12,26 +12,30 @@
     "seed_partitions_disjoint": true
   },
   "expected_configurations": 204,
-  "expected_rows": 279888,
-  "observed_rows": 279888,
+  "expected_rows": 319872,
+  "observed_rows": 319872,
   "evaluated_steps_per_configuration": 196,
   "methods": [
     "no_memory",
     "random",
     "recency",
     "semantic",
+    "descriptive_xe",
     "decision",
     "temporal_decision",
     "oracle"
   ],
   "sha256": {
     "configs\\main.json": "080592c4bd978db60157bc63610637f3b278260fd0197f9273fa23e82d19fe7d",
-    "artifacts\\main\\episode_results.csv": "214f3a58a6e12f29cfeece151dfd364bae47133384425db91d81cfe35418e0fb",
-    "artifacts\\main\\seed_summary.csv": "b4b9513ca249da4042eb52520bdb269a153485fbb730ec5edab17220de23c66f",
-    "artifacts\\main\\seed_phase_summary.csv": "f7b1f0176bf385ff0cf13bea39f1771743228c0374d78cd6900c080534fe9628",
-    "artifacts\\main\\diagnostics.csv": "345e7c87b455f653998f3bf4aded794dacaa9149ea7816990578a0ce33677be6",
-    "artifacts\\main\\hypothesis_tests.json": "48ffb4fa47c6d9e2aeb3186d6a4bb48ef140c50ade71e758ed60ae789bd60068",
-    "artifacts\\main\\run_manifest.json": "9e97d017e92cdcdec3b7875e7e4b7de543499875cf387fd9cd53c40457d20fd4",
-    "artifacts\\model\\utility_cross_encoder.pt": "f73180fe4e0bc96b1bccf8663f8e7ebba2f3bfdf8ae19f3c812e625084cf1bf0"
+    "artifacts\\main\\episode_results.csv": "42a4d29951191237b2d3c8745b620f407ea180ecd2a3170d2c7bec5cebac7dd9",
+    "artifacts\\main\\seed_summary.csv": "332100e7063a25c6dc000fad5396da634deff2cd61fdabac6f86155a6954370a",
+    "artifacts\\main\\seed_phase_summary.csv": "9f0fed8de8df5fd22099ad98513d523553662faf595c07cf76f53815fce24699",
+    "artifacts\\main\\diagnostics.csv": "e4b6a12e30335fc0c072433afb47cc72e8a11f73320f7f03c1158e2bafb99edd",
+    "artifacts\\main\\hypothesis_tests.json": "752f0f642273017be5f6102d652e0f8b5c65f4db1b9ea96c31dd29a59d1137ec",
+    "artifacts\\main\\run_manifest.json": "1644983e088e27e5a60c7af13cc79cdfea18335c848f8b9b74024bcf3fd6d1cf",
+    "artifacts\\model\\utility_cross_encoder.pt": "60d6e431e47a07b2aa37c1e22f532d378445a88518e142f38f425a778a58bb10",
+    "artifacts\\model\\descriptive_cross_encoder.pt": "8ffc1e6e58764094046f46c00522f7ff07b20d7dd448a6d99af715c465d414cc",
+    "artifacts\\model\\training_metrics_utility.json": "422b6f7e3059bebcc6000bf50723ff7a50486a65922bb820624e58725fe8ce91",
+    "artifacts\\model\\training_metrics_descriptive.json": "503fadcecea9f1f2fdfc751c6410c125e14cc70f44834d69a81d1b9cbeb0e225"
   }
 }

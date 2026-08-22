@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this research artifact, please cite it as below."
+title: "When Similarity Misleads: Decision-Impact Retrieval for Budgeted Lifelong Agents"
+type: software
+authors:
+  - family-names: Pelekhov
+    given-names: Yaroslav
+repository-code: "https://github.com/YaroslavPelekhov/agent"
+version: 0.2.0
+date-released: 2026-08-22
+license: MIT
+keywords:
+  - lifelong agents
+  - memory retrieval
+  - decision impact
+  - semantic similarity
+  - concept drift

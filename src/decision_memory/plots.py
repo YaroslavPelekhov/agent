@@ -9,6 +9,7 @@ import pandas as pd
 
 COLORS = {
     "semantic": "#2f6bba",
+    "descriptive_xe": "#7b4ab5",
     "decision": "#d1495b",
     "temporal_decision": "#e58f29",
     "recency": "#5b8c5a",
@@ -19,6 +20,7 @@ COLORS = {
 
 LABELS = {
     "semantic": "Semantic RAG",
+    "descriptive_xe": "Matched descriptive XE",
     "decision": "DIR (ours)",
     "temporal_decision": "Time-aware DIR",
     "recency": "Recency",
@@ -38,7 +40,15 @@ def _mean_se(frame: pd.DataFrame, x: str) -> pd.DataFrame:
 def plot_mismatch(seed_summary: pd.DataFrame, output: Path) -> None:
     frame = seed_summary[seed_summary["experiment"] == "mismatch"]
     stats = _mean_se(frame, "mismatch")
-    methods = ["semantic", "decision", "temporal_decision", "recency", "random", "oracle"]
+    methods = [
+        "semantic",
+        "descriptive_xe",
+        "decision",
+        "temporal_decision",
+        "recency",
+        "random",
+        "oracle",
+    ]
     fig, ax = plt.subplots(figsize=(7.4, 4.6))
     for method in methods:
         part = stats[stats.method == method].sort_values("mismatch")
@@ -60,7 +70,7 @@ def plot_mismatch(seed_summary: pd.DataFrame, output: Path) -> None:
 
 def plot_budget(seed_summary: pd.DataFrame, output: Path) -> None:
     frame = seed_summary[seed_summary["experiment"] == "budget"]
-    methods = ["semantic", "decision", "recency", "oracle"]
+    methods = ["semantic", "descriptive_xe", "decision", "recency", "oracle"]
     fig, axes = plt.subplots(1, 2, figsize=(9.2, 4.0), sharey=True)
     for ax, mismatch in zip(axes, (0.0, 1.0), strict=True):
         stats = _mean_se(frame[frame.mismatch == mismatch], "budget")
@@ -89,7 +99,14 @@ def plot_drift(seed_phase: pd.DataFrame, output: Path) -> None:
         (seed_phase["experiment"] == "drift") & (seed_phase["phase"] == "post_early")
     ]
     stats = _mean_se(frame, "drift_fraction")
-    methods = ["semantic", "decision", "temporal_decision", "recency", "oracle"]
+    methods = [
+        "semantic",
+        "descriptive_xe",
+        "decision",
+        "temporal_decision",
+        "recency",
+        "oracle",
+    ]
     fig, ax = plt.subplots(figsize=(7.4, 4.4))
     for method in methods:
         part = stats[stats.method == method].sort_values("drift_fraction")
@@ -128,13 +145,17 @@ def plot_diagnostics(diagnostics: pd.DataFrame, output: Path) -> None:
     )
     stats["se"] = stats["std"] / np.sqrt(stats["count"])
     fig, ax = plt.subplots(figsize=(6.8, 4.2))
-    for score in ("semantic", "decision"):
+    for score in ("semantic", "descriptive_xe", "decision"):
         part = stats[stats.score == score].sort_values("mismatch")
         ax.plot(
             part.mismatch,
             part["mean"],
             marker="o",
-            label="Cosine similarity" if score == "semantic" else "DIR utility score",
+            label={
+                "semantic": "Cosine similarity",
+                "descriptive_xe": "Matched descriptive score",
+                "decision": "DIR utility score",
+            }[score],
             color=COLORS[score],
         )
         ax.fill_between(
@@ -151,4 +172,3 @@ def plot_diagnostics(diagnostics: pd.DataFrame, output: Path) -> None:
     fig.tight_layout()
     fig.savefig(output, dpi=180)
     plt.close(fig)
-

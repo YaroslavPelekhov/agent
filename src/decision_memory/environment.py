@@ -17,15 +17,15 @@ TOPICS: tuple[tuple[str, str, str], ...] = (
     ("media catalog", "images and production metadata", "asset tagging and publication"),
 )
 
-RULE_CUES: tuple[tuple[str, str], ...] = (
-    ("qevora", "a narrow violet routing mark"),
-    ("marnix", "a double copper routing mark"),
-    ("tulven", "a pale triangular routing mark"),
-    ("sorali", "a broken silver routing mark"),
-    ("brexon", "a dark circular routing mark"),
-    ("caldra", "a short amber routing mark"),
-    ("nivori", "a green offset routing mark"),
-    ("pexali", "a blue crosshatched routing mark"),
+RULE_CUES: tuple[tuple[str, str, str], ...] = (
+    ("qevora", "a narrow violet routing mark", "a slender violet project seal"),
+    ("marnix", "a double copper routing mark", "a paired copper project seal"),
+    ("tulven", "a pale triangular routing mark", "a pale three-sided project seal"),
+    ("sorali", "a broken silver routing mark", "an interrupted silver project seal"),
+    ("brexon", "a dark circular routing mark", "a dark round project seal"),
+    ("caldra", "a short amber routing mark", "a compact amber project seal"),
+    ("nivori", "a green offset routing mark", "a displaced green project seal"),
+    ("pexali", "a blue crosshatched routing mark", "a cross-lined blue project seal"),
 )
 
 OPENERS = (
@@ -42,11 +42,18 @@ DETAILS = (
     "Most words in the request concern {objects} because the goal is {workflow}.",
 )
 
-CUE_TEMPLATES = (
+CUE_TEMPLATES_TRAIN = (
     "The project convention carries {visual}, internally called {code}.",
     "A small footer shows {visual}; its registry name is {code}.",
     "The only convention marker is {visual}, recorded as {code}.",
     "Routing metadata contains {visual} with the codename {code}.",
+)
+
+CUE_TEMPLATES_EVAL = (
+    "A project note displays {visual}; no registry codename is included.",
+    "The routing convention is shown only as {visual} in the footer.",
+    "A reviewer identifies {visual} as the operative convention marker.",
+    "The request is governed by {visual}, expressed without its internal code.",
 )
 
 
@@ -75,9 +82,19 @@ def balanced_mapping(rng: np.random.Generator, n_rules: int, n_actions: int) -> 
     return mapping
 
 
-def render_text(topic: int, rule: int, variant: int) -> str:
+def render_text(topic: int, rule: int, variant: int, split: str = "eval") -> str:
     topic_name, objects, workflow = TOPICS[topic]
-    code, visual = RULE_CUES[rule]
+    code, train_visual, eval_visual = RULE_CUES[rule]
+    if split == "train":
+        cue = CUE_TEMPLATES_TRAIN[(variant // 3) % len(CUE_TEMPLATES_TRAIN)].format(
+            visual=train_visual, code=code
+        )
+    elif split == "eval":
+        cue = CUE_TEMPLATES_EVAL[(variant // 3) % len(CUE_TEMPLATES_EVAL)].format(
+            visual=eval_visual
+        )
+    else:
+        raise ValueError("split must be 'train' or 'eval'")
     idx = variant % len(OPENERS)
     return " ".join(
         (
@@ -88,9 +105,7 @@ def render_text(topic: int, rule: int, variant: int) -> str:
             DETAILS[(variant + 1) % len(DETAILS)].format(
                 objects=objects, workflow=workflow
             ),
-            CUE_TEMPLATES[(variant // 3) % len(CUE_TEMPLATES)].format(
-                visual=visual, code=code
-            ),
+            cue,
             "Choose exactly one of four tools and wait for outcome feedback.",
         )
     )
@@ -150,7 +165,7 @@ def generate_session(
         variant = int(rng.integers(0, 16))
         steps.append(
             Step(
-                text=render_text(topic, rule, variant),
+                text=render_text(topic, rule, variant, split="eval"),
                 topic=topic,
                 rule=rule,
                 action=int(mapping[rule]),
@@ -168,23 +183,18 @@ def generate_session(
     )
 
 
-def generate_utility_pairs(
+def _generate_pair_examples(
     seed: int,
     n_pairs: int,
     n_rules: int = 8,
     n_topics: int = 8,
     n_actions: int = 4,
-) -> tuple[list[str], list[str], np.ndarray]:
-    """Generate transformer training pairs labeled by single-memory decision utility.
-
-    The label is one when applying the feedback action from the memory item to
-    the query would be correct. Mappings are independently randomized for each
-    pair, so the model cannot memorize a global rule-to-action lookup.
-    """
+) -> tuple[list[str], list[str], np.ndarray, np.ndarray]:
     rng = np.random.default_rng(seed)
     queries: list[str] = []
     memories: list[str] = []
-    labels = np.zeros(n_pairs, dtype=np.int64)
+    utility_labels = np.zeros(n_pairs, dtype=np.int64)
+    topic_labels = np.zeros(n_pairs, dtype=np.int64)
     for i in range(n_pairs):
         mapping = balanced_mapping(rng, n_rules, n_actions)
         q_rule = int(rng.integers(n_rules))
@@ -203,10 +213,39 @@ def generate_utility_pairs(
         else:
             other_topics = [topic for topic in range(n_topics) if topic != q_topic]
             m_topic = int(rng.choice(other_topics))
-        queries.append(render_text(q_topic, q_rule, int(rng.integers(16))))
-        memories.append(render_text(m_topic, m_rule, int(rng.integers(16))))
-        labels[i] = int(mapping[q_rule] == mapping[m_rule])
-    return queries, memories, labels
+        queries.append(render_text(q_topic, q_rule, int(rng.integers(16)), split="train"))
+        memories.append(render_text(m_topic, m_rule, int(rng.integers(16)), split="train"))
+        utility_labels[i] = int(mapping[q_rule] == mapping[m_rule])
+        topic_labels[i] = int(q_topic == m_topic)
+    return queries, memories, utility_labels, topic_labels
+
+
+def generate_utility_pairs(
+    seed: int,
+    n_pairs: int,
+    n_rules: int = 8,
+    n_topics: int = 8,
+    n_actions: int = 4,
+) -> tuple[list[str], list[str], np.ndarray]:
+    """Pairs labeled by single-memory decision utility on train-only wording."""
+    queries, memories, utility, _ = _generate_pair_examples(
+        seed, n_pairs, n_rules, n_topics, n_actions
+    )
+    return queries, memories, utility
+
+
+def generate_descriptive_pairs(
+    seed: int,
+    n_pairs: int,
+    n_rules: int = 8,
+    n_topics: int = 8,
+    n_actions: int = 4,
+) -> tuple[list[str], list[str], np.ndarray]:
+    """Matched pairs labeled only by descriptive topic compatibility."""
+    queries, memories, _, topic = _generate_pair_examples(
+        seed, n_pairs, n_rules, n_topics, n_actions
+    )
+    return queries, memories, topic
 
 
 def empirical_alignment(session: Session) -> float:

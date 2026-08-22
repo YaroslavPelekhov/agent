@@ -1,0 +1,32 @@
+{
+  "objective": "utility",
+  "base_model": "google/bert_uncased_L-2_H-128_A-2",
+  "train_examples": 12000,
+  "validation_examples": 2000,
+  "positive_rate_train": 0.5683333333333334,
+  "best_validation_accuracy": 0.886,
+  "training_seed": 3101,
+  "train_wording": "coded convention templates",
+  "evaluation_wording": "held-out uncoded convention templates",
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6442873787085215,
+      "validation_loss": 0.3012913899421692,
+      "validation_accuracy": 0.8665
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.3752822684446971,
+      "validation_loss": 0.262766552567482,
+      "validation_accuracy": 0.882
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.31836181092262267,
+      "validation_loss": 0.25155495703220365,
+      "validation_accuracy": 0.886
+    }
+  ],
+  "device": "cuda"
+}

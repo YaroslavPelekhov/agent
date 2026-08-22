@@ -1,153 +1,213 @@
-# Помнить решение, а не описание? Контролируемый тест Decision-Impact Retrieval
+# When Similarity Misleads
 
-## Краткий вывод
+## Decision-impact retrieval for budgeted lifelong agents
 
-Да, память, ориентированная на будущие решения, полезнее семантической памяти — но только когда семантическая похожесть перестаёт быть надёжным proxy полезности. В полностью aligned-среде proposed method DIR и Semantic RAG статистически неразличимы: 93.4% против 92.3%, paired difference +1.1 п.п., 95% CI [−0.4; +2.5]. При полном mismatch DIR достигает 94.4%, а Semantic RAG — 28.0%: разница +66.4 п.п. [64.5; 68.3]. Interaction между крайними режимами равен +65.3 п.п. [63.0; 67.9].
+**Yaroslav Pelekhov**
 
-Преимущество объясняется именно изменением качества retrieval, а не ростом доступной памяти. При увеличении mismatch корреляция cosine similarity с фактической полезностью воспоминания падает с ρ=0.377 до 0.033; у DIR utility score она остаётся почти постоянной, 0.387→0.372. При том же бюджете `B=32` и `k=5` rule precision Semantic RAG падает с 0.724 до 0.139, а у DIR остаётся 0.725→0.687.
+Research artifact, strengthened release 0.2.0, 22 August 2026
 
-Дополнительная гипотеза дала ограничивающий результат. После резкой смены всех конвенций обычный DIR в первые `B` шагов падает до 49.5%. Временное затухание, настроенное только на development seed’ах, повышает результат до 60.7%: +11.2 п.п. [7.0; 15.4]. Но при смене лишь 25% правил оно вредит (−15.6 п.п.), а после заполнения банка новыми наблюдениями обычный DIR снова лучше. Значит, «полезность для решения» не является вечным свойством опыта: она условна относительно текущего режима, и recency следует включать по сигналу drift, а не всегда.
+## Abstract
 
-![Accuracy as semantic–decision mismatch increases](artifacts/main/mismatch_accuracy.png)
+Long-running agents must compress interaction histories into a small set of memories. Most retrieval systems rank the past by descriptive similarity, although the operational target is whether an experience improves the current decision. We isolate this distinction in a controlled sequential text environment whose single intervention continuously decouples surface topic from the convention that determines the correct action. We compare a 4.39M-parameter Decision-Impact Retrieval (DIR) cross-encoder with both frozen semantic cosine retrieval and an architecture-, data-, and compute-matched descriptive cross-encoder. All methods share the same FIFO bank, five retrieved context slots, evidence aggregation rule, and held-out sessions; evaluated wording is disjoint from training templates.
 
-## 1. Исследовательский вопрос и гипотезы
+In the aligned regime, the matched descriptive model outperforms DIR by 6.5 percentage points (95% paired bootstrap CI [5.0, 8.1]). Under maximal semantic-utility mismatch, DIR outperforms it by 61.1 points [58.9, 63.2], yielding a 67.7-point difference-in-differences [65.5, 69.7]. A corresponding mechanism reversal appears in score-utility correlations and retrieved-rule precision. Increasing memory capacity does not rescue the mismatched descriptive objective. Under abrupt rule drift, time decay helps during severe early drift but harms under mild or late drift, showing that utility is regime-conditional rather than timeless. The retained artifact contains 319,872 evaluated decisions, disjoint training/development/evaluation partitions, paired seed-level uncertainty, model weights, and a passing hash-based integrity audit.
 
-Исходная идея [Zou et al., 2026](https://arxiv.org/abs/2605.10870) формулирует ограниченную память как decision rate–distortion problem: два опыта можно безопасно объединять, если они допускают общее почти оптимальное действие. Здесь проверяется более узкое прикладное следствие этой идеи для retrieval-памяти трансформерного агента.
+## 1. Research question
 
-**H1, основная.** Выигрыш decision-centric retrieval относительно semantic retrieval должен расти вместе с рассогласованием между описательной похожестью и полезностью для действия. В aligned-режиме преимущества быть не должно.
+A memory system can optimize at least two notions of relevance:
 
-**H2, собственная.** Decision-equivalence устаревает при нестационарности. После резкого изменения правил time-aware DIR должен быстрее адаптироваться, но постоянный recency penalty может ухудшить стационарную работу и слабый drift.
+1. **Descriptive relevance:** does the stored episode resemble the query?
+2. **Decision relevance:** would the feedback in the stored episode support the correct action now?
 
-До анализа test-результатов были зафиксированы главные контрасты: `DIR − Semantic` при α=0 и α=1, их difference-in-differences, а также `Time-aware DIR − DIR` в раннем окне после полного drift. Интервалы строятся paired bootstrap по независимым seed’ам, а не по отдельным временным шагам.
+These notions coincide in many benchmarks. That makes it difficult to know whether semantic retrieval succeeds because semantic geometry is intrinsically appropriate or because the benchmark quietly aligns description with utility. This study manipulates that alignment directly while holding memory and model resources fixed.
 
-## 2. Последовательная текстовая среда
+The primary hypothesis is an interaction, not a universal ranking. DIR should have no advantage when topic predicts the useful convention, but should degrade more slowly as topic and utility are decoupled. A strong descriptive baseline should win in the aligned regime; observing that reversal is evidence that the comparison is not stacked in favor of DIR.
 
-Каждая сессия моделирует нового пользователя или workspace. На шаге агент получает естественно-языковой запрос, выбирает один из четырёх инструментов и получает feedback с правильным действием. Текст объединяет два фактора:
+## 2. Controlled sequential environment
 
-- **тема** — security, travel, medicine, finance, software, research, support или media; она доминирует в описании и определяет семантическую похожесть;
-- **проектная конвенция** — один из восьми коротких routing-маркеров; в данной сессии она стабильно отображается в действие, но это отображение случайно и сбалансированно переставляется между сессиями.
+Each timestep emits a short English request with three relevant variables:
 
-Текущий текст сам по себе недостаточен: даже зная маркер, нельзя знать его действие в новой сессии без feedback из прошлого опыта. Полезен опыт с той же конвенцией или с совместимым feedback-действием.
+- surface topic `z` in eight categories;
+- latent project convention `r` in eight categories;
+- correct action `a=f(r)` among four abstract tools.
 
-Параметр α управляет только связью темы и конвенции:
+The mismatch parameter `alpha` intervenes on topic-convention coupling. At `alpha=0`, topic uniquely predicts convention. At `alpha=1`, topic and convention are independently sampled. Intermediate values probabilistically mix the coupled and independent generators. The action mapping, text length, ontology size, bank policy, retrieval slots, and evaluation policy remain unchanged.
 
-\[
-P(\text{topic}=\text{rule}\bmod 8)=1-\alpha+\alpha/8.
-\]
+After acting, the agent receives the correct tool as feedback. The complete textual experience enters a FIFO bank of at most `B` prior items. At the next query, a method may place exactly `k=5` items into runtime context. Only the oracle sees evaluator-side latent utility; every tested retriever uses observable text and stored feedback.
 
-При α=0 тема однозначно указывает на правило; семантически похожий опыт полезен. При α=1 тема и правило независимы; одинаковые темы могут требовать разных действий, а одно правило встречается в разных темах. Эмпирический alignment в retained run меняется от 1.000 до 0.123, как и предсказывает генератор.
+To reduce lexical leakage, model-development pairs use coded convention descriptions. All sequential evaluation sessions use different, uncoded natural-language templates; training codenames never appear in retained test queries or memories.
 
-В drift-режиме в середине последовательности меняется действие для 25%, 50% или 100% конвенций. Это делает ранее полезный опыт контрфактически вредным, не меняя его текст.
+## 3. Methods and fair controls
 
-## 3. Агент и память
+### 3.1 Decision-Impact Retrieval
 
-### 3.1 Общий бюджет
+DIR scores a memory-query pair with a binary BERT cross-encoder. The target equals one if applying the stored feedback action to the query would be correct. The score therefore estimates pairwise action transfer rather than textual resemblance. The retriever selects the highest-scoring five bank items.
 
-Все методы используют один и тот же FIFO-банк из последних `B` полных взаимодействий; retained main setting — `B=32`. В runtime context попадают ровно `k=5` записей. Единица опыта содержит текст ситуации и полученное feedback-действие. Различается только правило выбора этих пяти записей, поэтому число доступных эпизодов, токенов и downstream vote одинаково.
+### 3.2 Matched descriptive cross-encoder
 
-Действие определяется взвешенным голосованием feedback-действий в извлечённых записях. Это намеренно простой и фиксированный reader: эксперимент изолирует качество памяти, а не способность большого генератора скрыто исправить плохой retrieval.
+The central control uses the same BERT checkpoint and classification head, 12,000 training pairs, 2,000 validation pairs, three epochs, batch size 64, learning rate, maximum sequence length, optimizer family, and inference code. Its target is whether the pair shares a surface topic. Best held-out validation accuracy is 100.0%, compared with 88.6% for the harder utility objective. This baseline tests the retrieval objective while matching learnable capacity.
 
-### 3.2 Proposed method: Decision-Impact Retrieval (DIR)
+### 3.3 Additional baselines
 
-DIR — cross-encoder на базе двухслойного BERT (`google/bert_uncased_L-2_H-128_A-2`, 4.39M параметров). Он получает пару «текущий запрос, прошлый запрос» и предсказывает вероятность того, что применение feedback-действия прошлого опыта будет правильным для текущего запроса.
+- **Semantic cosine:** cosine similarity between frozen base-transformer representations.
+- **Recency:** the five newest experiences.
+- **Random:** five bank items under a deterministic seeded draw.
+- **Temporal DIR:** DIR plus exponential time decay with `tau=8`, selected on development seeds only.
+- **No memory:** chance-like action prior without retrieved evidence.
+- **Oracle:** top items by evaluator-only action utility, used solely as a ceiling.
 
-Training label — не совпадение текста и не latent rule, а фактическая decision utility: `1`, если действия пары совпадают в независимо сгенерированной сессии. Rule→action mapping случайно создаётся заново для каждой пары, поэтому модель не может выучить глобальную таблицу действий. Она обучается на 12,000 парах, проверяется на 2,000 disjoint парах и затем замораживается; validation accuracy — 89.0%.
+All non-oracle memory methods share the same bank and evidence-weighted action policy. No method receives extra context slots.
 
-Важно: совпадение темы в training pairs рандомизировано независимо от совпадения decision rule. Отдельный regression-test проверяет, что positive rate не отличается между same-topic и different-topic парами. Этот контроль был добавлен после того, как pilot sanity-check обнаружил возможный антисемантический shortcut; все финальные числа получены после полного переобучения и повторного frozen test.
+## 4. Protocol and statistics
 
-### 3.3 Baselines и контроли
+The retained evaluation crosses 12 held-out seeds with five mismatch values, two mismatch endpoints across four budgets, and four drift settings. After a 24-step burn-in, 196 decisions per configuration and method are scored. The complete artifact has:
 
-- **Semantic RAG:** mean-pooled embeddings того же pretrained BERT, cosine top-k. Модель не видит utility labels.
-- **Recency:** последние `k` эпизодов.
-- **Random:** `k` случайных записей из того же банка.
-- **Time-aware DIR:** `logit(p_utility) − age/τ`; `τ=4` выбран на четырёх development seed’ах, test закрыт.
-- **No memory:** фиксированное действие; диагностический нижний предел около 25%.
-- **Oracle:** знает, какое прошлое feedback-действие совместимо с текущим; только верхний предел.
+`204 configurations x 8 methods x 196 decisions = 319,872 rows`.
 
-## 4. Протокол и метрики
+The independent unit is a session seed. Accuracy is first aggregated within each seed-condition-method cell. Contrasts are paired within seed; 95% percentile intervals resample 12 seed-wise differences with 10,000 bootstrap draws and a frozen bootstrap seed. Timesteps are not treated as independent observations.
 
-В каждой из 12 test-сессий 220 шагов; первые 24 используются как burn-in, оставшиеся 196 оцениваются. Основной mismatch sweep содержит 5 значений α. Budget frontier использует `B∈{8,16,32,64}` при α∈{0,1}. Drift sweep меняет 0%, 25%, 50% или 100% правил в середине сессии.
+Training seeds (`3101`, `3102`), temporal-decay development seeds (`9001, 9007, 9011, 9013`), and the 12 evaluation seeds are disjoint. All results below come from a single retained strengthened run. The protocol and claim boundary are separately recorded in `PROTOCOL.md`.
 
-Основная метрика — decision accuracy; regret равен `1−accuracy`. Механизм проверяют retrieval rule precision, action precision и Spearman correlation между retrieval score и истинной полезностью кандидата. Для drift отдельно оцениваются первые `B` шагов после изменения и поздняя фаза.
+## 5. Primary result: a controlled reversal
 
-Полный retained artifact содержит 204 seed-condition конфигурации × 7 методов × 196 шагов = 279,888 уникальных решений. Integrity audit проверяет кардинальность, отсутствие дубликатов, временные границы, одинаковый состав методов, соблюдение бюджета и раздельность development/test seed’ов.
+![Accuracy as semantic-utility mismatch increases](artifacts/main/mismatch_accuracy.png)
 
-## 5. Результаты
+Mean accuracy at `B=32`, `k=5`:
 
-### 5.1 Центральная гипотеза
+| Mismatch `alpha` | Descriptive XE | Semantic cosine | DIR | Temporal DIR |
+|---:|---:|---:|---:|---:|
+| 0.00 | **98.9%** | 92.2% | 92.3% | 75.9% |
+| 0.25 | 75.6% | 71.4% | **91.2%** | 73.1% |
+| 0.50 | 50.0% | 48.6% | **88.7%** | 72.0% |
+| 0.75 | 30.4% | 31.2% | **86.1%** | 72.1% |
+| 1.00 | 26.1% | 25.7% | **87.2%** | 70.2% |
 
-| Mismatch α | Semantic RAG | DIR | Paired Δ DIR−Semantic (95% CI) |
-|---:|---:|---:|---:|
-| 0.00 | 92.3% | 93.4% | +1.1 [−0.4; +2.5] п.п. |
-| 0.25 | 71.4% | 93.9% | +22.5 [20.0; 25.2] п.п. |
-| 0.50 | 49.8% | 93.8% | +44.0 [41.2; 46.5] п.п. |
-| 0.75 | 32.5% | 92.4% | +59.9 [57.7; 62.2] п.п. |
-| 1.00 | 28.0% | 94.4% | +66.4 [64.5; 68.3] п.п. |
+The architecture-matched control creates the most informative comparison:
 
-В aligned-режиме различия нет: оба метода извлекают одну и ту же decision class через тему. При росте α Semantic RAG монотонно теряет полезный опыт, а DIR остаётся на 92–94%. Difference-in-differences между α=0 и α=1 составляет +65.3 п.п. [63.0; 67.9], что подтверждает H1.
+| Paired contrast | Estimate | 95% CI |
+|---|---:|---:|
+| DIR - descriptive XE at `alpha=0` | -6.5 pp | [-8.1, -5.0] |
+| DIR - descriptive XE at `alpha=1` | +61.1 pp | [+58.9, +63.2] |
+| Difference-in-differences | **+67.7 pp** | **[+65.5, +69.7]** |
 
-### 5.2 Проверка механизма
+Against frozen semantic cosine, DIR is indistinguishable at `alpha=0` (+0.2 pp [-1.7, +2.1]) and better by 61.6 pp [59.5, 63.6] at `alpha=1`; the interaction is +61.4 pp [59.1, 63.8]. The result therefore survives both a conventional semantic baseline and a stronger, deliberately matched learned descriptive comparator.
 
-![Correlation between retrieval score and decision utility](artifacts/main/retrieval_diagnostics.png)
+## 6. Mechanism checks
 
-Semantic score перестаёт предсказывать utility ровно тогда, когда рушится accuracy: Spearman ρ падает 0.377→0.033, retrieval action precision — 0.775→0.268. У DIR ρ остаётся 0.387→0.372, action precision — 0.765→0.732. Это снижает вероятность альтернативного объяснения «DIR просто лучше классифицирует ответы»: измеренное промежуточное звено — выбор полезного прошлого опыта — изменяется ожидаемым образом.
+![Retrieval mechanism diagnostics](artifacts/main/retrieval_diagnostics.png)
 
-### 5.3 Бюджет памяти
+The result should be accompanied by a change in the quality of retrieved evidence, not only end accuracy. That prediction is observed.
 
-![Memory–accuracy frontier](artifacts/main/budget_frontier.png)
+| Regime | Score | Utility Spearman | Rule Spearman | Retrieved rule precision | Retrieved action precision |
+|---|---|---:|---:|---:|---:|
+| `alpha=0` | DIR | 0.356 | 0.533 | 0.723 | 0.763 |
+| `alpha=0` | Descriptive XE | 0.370 | 0.569 | 0.725 | 0.771 |
+| `alpha=0` | Semantic cosine | 0.383 | 0.568 | 0.723 | 0.776 |
+| `alpha=1` | DIR | **0.317** | **0.489** | **0.630** | **0.682** |
+| `alpha=1` | Descriptive XE | 0.015 | 0.016 | 0.131 | 0.261 |
+| `alpha=1` | Semantic cosine | 0.022 | 0.026 | 0.134 | 0.260 |
 
-При α=0 больший банк помогает обоим методам, и при `B=64` они практически совпадают с oracle: 99.1% DIR и 98.9% Semantic. При α=1 увеличение банка не спасает неправильную метрику: Semantic остаётся 28.3–30.2%, тогда как DIR растёт с 64.2% (`B=8`) до 96.0% (`B=64`). Значит, «больше памяти» не компенсирует retrieval, систематически организованный по нерелевантной геометрии.
+At alignment, all scores recover useful structure, and the more direct descriptive objective retrieves especially clean topic matches. At full mismatch, both descriptive scores become nearly uncorrelated with utility and latent rule identity. DIR retains substantial correlation and selects memories whose actions transfer. This mediator pattern is consistent with the proposed retrieval mechanism.
 
-### 5.4 Собственная гипотеза: drift
+## 7. Memory capacity is not a substitute for relevance
 
-![Early post-drift accuracy](artifacts/main/drift_boundary.png)
+![Budget frontier](artifacts/main/budget_frontier.png)
 
-| Изменено правил | DIR, первые B шагов | Time-aware DIR | Paired Δ time-aware−DIR |
-|---:|---:|---:|---:|
-| 25% | 85.9% | 70.3% | −15.6 [−20.6; −10.7] п.п. |
-| 50% | 70.1% | 72.9% | +2.9 [−1.3; +7.8] п.п. |
-| 100% | 49.5% | 60.7% | +11.2 [7.0; 15.4] п.п. |
+| Mismatch | Budget | Descriptive XE | Semantic cosine | DIR | Oracle |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 8 | 69.7% | 47.3% | 54.1% | 89.5% |
+| 0 | 16 | 90.6% | 71.6% | 73.9% | 98.8% |
+| 0 | 32 | 98.9% | 92.2% | 92.3% | 100.0% |
+| 0 | 64 | 99.9% | 98.7% | 98.8% | 100.0% |
+| 1 | 8 | 27.2% | 26.9% | 51.1% | 89.9% |
+| 1 | 16 | 25.0% | 28.2% | 68.9% | 99.2% |
+| 1 | 32 | 26.1% | 25.7% | 87.2% | 100.0% |
+| 1 | 64 | 25.8% | 27.7% | 93.1% | 100.0% |
 
-H2 подтверждается лишь условно. При полном drift decay ускоряет забывание конфликтующего опыта. При слабом drift он выбрасывает много всё ещё полезных старых решений и существенно ухудшает результат. В поздней фазе обычный DIR восстанавливается до 94.4%, а time-aware остаётся на 71.9%. Следовательно, следующий метод должен сначала сертифицировать drift по новым residual-конфликтам и только затем временно усиливать forgetting.
+In the aligned regime, capacity benefits all informative retrieval rules. Under full mismatch, descriptive retrieval stays near the four-action chance level even as its candidate bank grows eightfold. DIR uses the larger bank productively, rising from 51.1% to 93.1%. More stored experience cannot repair a ranking objective that is systematically unrelated to action utility.
 
-## 6. Альтернативные объяснения и границы claim
+## 8. Boundary condition: decision utility becomes stale
 
-1. **Supervision, а не магия метрики.** DIR обучен на utility labels, Semantic RAG — нет. Это намеренная разница между decision-aware и descriptive objectives, но эксперимент не утверждает, что cross-encoder архитектурно лучше. Нужен matched fine-tuned semantic control, обученный на topic/paraphrase labels с тем же числом пар.
-2. **Синтетический стабильный маркер.** Среда проверяет идентифицируемый causal mechanism, но не доказывает перенос на открытые пользовательские диалоги, где decision identity латентна, многомерна и может быть выражена неявно.
-3. **Полный feedback.** Агент получает правильное действие после шага. При bandit feedback с наблюдением только reward обучение compatibility будет медленнее и потребует exploration/confidence bounds.
-4. **Исследован retrieval, не весь lifecycle.** Persistent банк у всех FIFO; DIR управляет runtime retrieval, но не retention/compression. Вывод нельзя автоматически переносить на learned summaries, adapters или параметрическую память.
-5. **Один компактный backbone.** Одинаковый BERT-класс контролирует размер модели, но не проверяет другие tokenizers, sentence encoders или большие генераторы.
-6. **Twelve-seed uncertainty.** Paired intervals устойчивы для крупного mismatch-эффекта, но тонкие различия около α=0 и drift=0.5 требуют большего числа независимых сессий.
-7. **Oracle не реалистичный baseline.** Он служит только диагностическим потолком и не поддерживает claims о практической достижимости 100%.
+The mismatch experiment is stationary. A second intervention changes 25%, 50%, or 100% of convention-action mappings at mid-session. We evaluate the first `B=32` post-change decisions, when obsolete and current evidence coexist.
 
-Самый сильный поддержанный вывод таков: при фиксированном банке и runtime budget обученный decision-utility score сохраняет полезность retrieval при контролируемом разрушении связи между семантикой и действием. Эксперимент не доказывает универсальное превосходство decision-centric памяти и прямо показывает два режима, где преимущество исчезает или меняет знак: aligned descriptions и слабый/завершившийся drift при агрессивном forgetting.
+![Early and late performance after rule drift](artifacts/main/drift_boundary.png)
 
-## 7. Следующий эксперимент
+| Changed rules | DIR early | Temporal DIR early | Descriptive XE early | Recency early |
+|---:|---:|---:|---:|---:|
+| 25% | **82.8%** | 70.3% | 33.6% | 35.9% |
+| 50% | 65.6% | **67.4%** | 34.1% | 38.5% |
+| 100% | 44.5% | **56.0%** | 33.1% | 33.9% |
 
-Следующий шаг — **Residual-Certified Adaptive DIR**. Система должна хранить для каждого decision cluster распределение feedback, а не только точечное действие. Временное затухание включается, лишь когда новый опыт создаёт статистически подтверждённый cannot-link conflict с прежним кластером. Кандидат на split/forgetting принимается на disjoint promotion stream только если снижает held-out decision regret после penalty за дополнительные состояния.
+At complete drift, temporal decay improves early performance over ordinary DIR by 11.5 points [6.5, 17.2]; ordinary DIR still exceeds recency by 10.7 points [3.4, 18.0]. Yet decay harms at 25% drift and remains worse after the bank refills: under complete late drift, DIR recovers to 88.4% while temporal DIR reaches 71.4%. The defensible conclusion is not "always decay old memories." It is that decision relevance should be conditioned on regime validity, ideally with an explicit drift signal or adaptive hazard model.
 
-Минимальный factorial design:
+## 9. Alternative explanations
 
-- stationary / abrupt drift / gradual drift;
-- clean full feedback / 10–30% label noise / bandit reward;
-- fixed DIR / always-decay DIR / residual-certified adaptive DIR;
-- matched semantic cross-encoder и reward-profile clustering как усиленные baselines;
-- frozen transfer на новых paraphrase families и новых темах.
+### Model capacity
 
-Этот эксперимент проверит не только «что помнить», но и более трудный lifelong-вопрос: **когда накопленное решение перестаёт быть тем решением, которое стоит помнить**.
+Closed by the matched cross-encoder: architecture, pair count, epochs, input length, and inference route are controlled. Only the learning target differs.
 
-## 8. Claim-to-evidence map
+### Lexical memorization
 
-| Claim | Evidence | Допустимый вывод |
+Reduced by held-out evaluation wording. The evaluation ontology is still generated by the same latent process, so this is lexical transfer rather than open-domain generalization.
+
+### More useful information for DIR
+
+DIR intentionally uses decision-supervised labels. The claim concerns the value of that objective, not an unsupervised emergence claim. In real systems, utility labels may be sparse, delayed, biased, or unavailable.
+
+### Correlated observations
+
+Addressed by using session seed, not timestep, as the resampling unit. With only 12 seeds, very small effects remain imprecise even though the primary interaction is large and consistent.
+
+### Evaluator leakage
+
+Latent rule identity and current correct action are used to generate labels during model development and to score outcomes. At evaluation, they are unavailable to all non-oracle retrievers. Tests assert causal retrieval, bank bounds, and held-out codenames.
+
+## 10. Limitations and non-claims
+
+1. The environment is synthetic, with eight topics, eight conventions, and four actions.
+2. Feedback is immediate, complete, and correct.
+3. Text is templated and ontology-preserving despite the lexical holdout.
+4. A fixed evidence aggregation policy isolates retrieval; a generative planner may introduce additional failure modes.
+5. The study does not measure privacy, deletion, adversarial memories, latency at production scale, or long-horizon compounding error.
+6. The drift boundary is controlled and known to the evaluator; no deployable drift detector is supplied.
+7. The result identifies when semantic similarity fails in this environment. It does not imply universal superiority of utility retrieval for real assistants.
+
+## 11. Implications for lifelong-agent memory
+
+The evidence suggests a practical separation of responsibilities:
+
+- store provenance-rich experiences rather than irreversible summaries alone;
+- retrieve on predicted action transfer when descriptive similarity is weakly aligned with outcomes;
+- preserve a descriptive retriever because it is superior when alignment is strong;
+- monitor score disagreement or outcome residuals as potential mismatch signals;
+- gate recency or decay on inferred regime change instead of applying a universal age penalty;
+- evaluate memory with interaction tests that deliberately vary description-utility alignment.
+
+A production design would therefore use a mixture of descriptive and decision-impact scores with an adaptive gate, calibrated on observed outcome feedback and guarded against reward misspecification.
+
+## 12. Claim-to-evidence map
+
+| Claim | Direct evidence | Boundary |
 |---|---|---|
-| Advantage grows with mismatch | `hypothesis_tests.json`, mismatch figure | causal effect within the controlled generator |
-| Retrieval mechanism changes as intended | `diagnostics.csv`, diagnostics figure | DIR score remains correlated with observed utility |
-| More memory does not repair a mismatched metric | budget figure and seed summaries | true for `B=8…64` in this environment |
-| Time decay helps severe early drift | phase summaries and paired CI | true for abrupt 100% remapping and selected τ |
-| Time decay is not universally beneficial | mild and late drift rows | adaptive gating is motivated, not yet tested |
-| Run is complete and frozen | `integrity_audit.json`, `run_manifest.json` | artifact cardinality and protocol partitions pass |
+| DIR degrades less under semantic-utility mismatch | paired endpoint contrasts and difference-in-differences | controlled synthetic sessions |
+| Effect is not explained by a learnable-vs-frozen comparison | matched descriptive cross-encoder | same architecture and data budget, different targets |
+| Retrieval quality mediates accuracy | score correlations and retrieved rule/action precision | evaluator-known diagnostic variables |
+| Larger banks do not repair a mismatched objective | budget frontier | `B=8...64`, `k=5` |
+| Time decay helps severe early drift | paired full-drift contrast | harms mild and late regimes |
+| Retained evidence is internally complete | integrity audit and SHA-256 manifest | integrity is not external replication |
+
+## 13. Reproducibility
+
+The exact configuration, cross-encoder weights, training histories, every evaluated decision, seed-level summaries, paired tests, mechanism diagnostics, runtime manifest, figures, and hashes are retained in the repository. `REPRODUCIBILITY.md` gives exact commands; `PROTOCOL.md` declares estimands and partitions; `CARDS.md` records intended use and limitations. The integrity audit passes all nine invariants.
+
+## Conclusion
+
+Similarity is useful only to the extent that the geometry of description tracks the geometry of consequence. When that relationship is experimentally broken, even a perfectly trained descriptive cross-encoder retrieves the wrong past with high confidence. A decision-impact objective preserves action-relevant structure and converts additional memory into better decisions. But decision impact itself becomes stale after regime change. Lifelong memory should therefore be utility-aware, provenance-preserving, and explicitly conditional on the current regime.
 
 ## References
 
-- Zou, M. et al. (2026). [Remember the Decision, Not the Description: A Rate-Distortion Framework for Agent Memory](https://arxiv.org/abs/2605.10870).
-- Devlin, J. et al. (2019). [BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding](https://aclanthology.org/N19-1423/).
+1. Lewis, P. et al. (2020). Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. *NeurIPS*.
+2. Karpukhin, V. et al. (2020). Dense Passage Retrieval for Open-Domain Question Answering. *EMNLP*.
+3. Sukhbaatar, S. et al. (2015). End-To-End Memory Networks. *NeurIPS*.
+4. Kirkpatrick, J. et al. (2017). Overcoming catastrophic forgetting in neural networks. *PNAS*.
+5. Bifet, A. and Gavalda, R. (2007). Learning from Time-Changing Data with Adaptive Windowing. *SDM*.

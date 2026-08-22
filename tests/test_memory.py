@@ -20,7 +20,7 @@ def test_evaluation_obeys_runtime_budget():
         decision[t, :t] = rng.uniform(size=t)
     rows, _ = evaluate_session(
         session,
-        PairMatrices(semantic, decision),
+        PairMatrices(semantic, semantic.copy(), decision),
         seed=3,
         budget=8,
         k=3,
@@ -31,4 +31,3 @@ def test_evaluation_obeys_runtime_budget():
     assert rows
     assert max(row["mean_age"] for row in rows if not np.isnan(row["mean_age"])) <= 8
     assert all(row["t"] >= 8 for row in rows)
-

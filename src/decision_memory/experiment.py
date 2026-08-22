@@ -8,6 +8,8 @@ import subprocess
 import time
 from pathlib import Path
 
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+
 import numpy as np
 import pandas as pd
 import torch
@@ -23,24 +25,44 @@ def load_config(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def compute_matrices(session, model, tokenizer, semantic_encoder, max_length, max_budget):
+def compute_matrices(
+    session,
+    decision_model,
+    decision_tokenizer,
+    descriptive_model,
+    descriptive_tokenizer,
+    semantic_encoder,
+    max_length,
+    max_budget,
+):
     texts = [s.text for s in session.steps]
     embeddings = semantic_encoder.encode(texts, max_length=max_length)
     pair_q, pair_m = build_pair_indices(len(texts), max_budget)
     decision_scores = score_pairs(
-        model,
-        tokenizer,
+        decision_model,
+        decision_tokenizer,
         [texts[i] for i in pair_q],
         [texts[i] for i in pair_m],
         max_length=max_length,
     )
-    return make_pair_matrices(embeddings, decision_scores, pair_q, pair_m)
+    descriptive_scores = score_pairs(
+        descriptive_model,
+        descriptive_tokenizer,
+        [texts[i] for i in pair_q],
+        [texts[i] for i in pair_m],
+        max_length=max_length,
+    )
+    return make_pair_matrices(
+        embeddings, decision_scores, descriptive_scores, pair_q, pair_m
+    )
 
 
 def run_one(
     config,
-    model,
-    tokenizer,
+    decision_model,
+    decision_tokenizer,
+    descriptive_model,
+    descriptive_tokenizer,
     semantic_encoder,
     seed,
     mismatch,
@@ -48,6 +70,7 @@ def run_one(
     budget,
     decay_tau,
     experiment,
+    matrix_cache=None,
 ):
     drift_step = config["sequence_length"] // 2 if drift_fraction > 0 else None
     session = generate_session(
@@ -60,14 +83,22 @@ def run_one(
         drift_fraction=drift_fraction,
         drift_step=drift_step,
     )
-    matrices = compute_matrices(
-        session,
-        model,
-        tokenizer,
-        semantic_encoder,
-        config["max_length"],
-        max(config["budget_grid"]),
-    )
+    cache_key = (seed, mismatch, drift_fraction)
+    if matrix_cache is not None and cache_key in matrix_cache:
+        matrices = matrix_cache[cache_key]
+    else:
+        matrices = compute_matrices(
+            session,
+            decision_model,
+            decision_tokenizer,
+            descriptive_model,
+            descriptive_tokenizer,
+            semantic_encoder,
+            config["max_length"],
+            max(config["budget_grid"]),
+        )
+        if matrix_cache is not None:
+            matrix_cache[cache_key] = matrices
     rows, diagnostics = evaluate_session(
         session,
         matrices,
@@ -83,7 +114,14 @@ def run_one(
     return rows, diagnostics
 
 
-def calibrate_decay(config, model, tokenizer, semantic_encoder) -> tuple[float, list[dict]]:
+def calibrate_decay(
+    config,
+    decision_model,
+    decision_tokenizer,
+    descriptive_model,
+    descriptive_tokenizer,
+    semantic_encoder,
+) -> tuple[float, list[dict]]:
     audit: list[dict] = []
     for seed in config["development_seeds"]:
         session = generate_session(
@@ -95,8 +133,10 @@ def calibrate_decay(config, model, tokenizer, semantic_encoder) -> tuple[float, 
         )
         matrices = compute_matrices(
             session,
-            model,
-            tokenizer,
+            decision_model,
+            decision_tokenizer,
+            descriptive_model,
+            descriptive_tokenizer,
             semantic_encoder,
             config["max_length"],
             max(config["budget_grid"]),
@@ -140,22 +180,29 @@ def aggregate_and_analyze(config, raw: pd.DataFrame, diagnostics: pd.DataFrame, 
     draws = config["bootstrap_draws"]
     bootstrap_seed = config["bootstrap_seed"]
     tests = []
-    for mismatch in (0.0, 1.0):
+    for baseline_index, baseline in enumerate(("semantic", "descriptive_xe")):
+        for mismatch in (0.0, 1.0):
+            tests.append(
+                paired_method_difference(
+                    seed_summary,
+                    "decision",
+                    baseline,
+                    {"experiment": "mismatch", "mismatch": mismatch},
+                    draws,
+                    bootstrap_seed + baseline_index * 100 + int(mismatch * 10),
+                )
+            )
         tests.append(
-            paired_method_difference(
+            interaction_difference(
                 seed_summary,
                 "decision",
-                "semantic",
-                {"experiment": "mismatch", "mismatch": mismatch},
+                baseline,
+                0.0,
+                1.0,
                 draws,
-                bootstrap_seed + int(mismatch * 10),
+                bootstrap_seed + 21 + baseline_index * 100,
             )
         )
-    tests.append(
-        interaction_difference(
-            seed_summary, "decision", "semantic", 0.0, 1.0, draws, bootstrap_seed + 21
-        )
-    )
     post_early = seed_phase[
         (seed_phase.experiment == "drift") & (seed_phase.phase == "post_early")
     ]
@@ -195,8 +242,16 @@ def environment_manifest(config, training_metrics, elapsed_seconds, decay_tau):
         git_commit = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
         ).strip()
+        git_dirty = bool(
+            subprocess.check_output(
+                ["git", "status", "--porcelain"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        )
     except Exception:
         git_commit = None
+        git_dirty = None
     return {
         "config": config,
         "training": training_metrics,
@@ -207,7 +262,8 @@ def environment_manifest(config, training_metrics, elapsed_seconds, decay_tau):
         "torch": torch.__version__,
         "cuda_available": torch.cuda.is_available(),
         "cuda_device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
-        "git_commit": git_commit,
+        "git_commit_at_run_start": git_commit,
+        "git_dirty_at_run": git_dirty,
     }
 
 
@@ -216,7 +272,7 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
     config = load_config(config_path)
     output_dir.mkdir(parents=True, exist_ok=True)
     model_dir = output_dir.parent / "model"
-    model, tokenizer, training_metrics = train_or_load(
+    decision_model, decision_tokenizer, utility_training = train_or_load(
         model_dir,
         base_model=config["base_model"],
         n_train=config["train_pairs"],
@@ -225,11 +281,29 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
         batch_size=config["train_batch_size"],
         learning_rate=config["learning_rate"],
         max_length=config["max_length"],
+        objective="utility",
+        force=force_train,
+    )
+    descriptive_model, descriptive_tokenizer, descriptive_training = train_or_load(
+        model_dir,
+        base_model=config["base_model"],
+        n_train=config["train_pairs"],
+        n_validation=config["validation_pairs"],
+        epochs=config["train_epochs"],
+        batch_size=config["train_batch_size"],
+        learning_rate=config["learning_rate"],
+        max_length=config["max_length"],
+        objective="descriptive",
         force=force_train,
     )
     semantic_encoder = SemanticEncoder(config["base_model"])
     decay_tau, decay_audit = calibrate_decay(
-        config, model, tokenizer, semantic_encoder
+        config,
+        decision_model,
+        decision_tokenizer,
+        descriptive_model,
+        descriptive_tokenizer,
+        semantic_encoder,
     )
     (output_dir / "decay_calibration.json").write_text(
         json.dumps({"selected_tau": decay_tau, "rows": decay_audit}, indent=2),
@@ -238,6 +312,7 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
 
     all_rows: list[dict] = []
     all_diagnostics: list[dict] = []
+    matrix_cache = {}
     total = (
         len(config["test_seeds"]) * len(config["mismatch_grid"])
         + len(config["test_seeds"]) * 2 * len(config["budget_grid"])
@@ -248,8 +323,10 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
         for seed in config["test_seeds"]:
             rows, diag = run_one(
                 config,
-                model,
-                tokenizer,
+                decision_model,
+                decision_tokenizer,
+                descriptive_model,
+                descriptive_tokenizer,
                 semantic_encoder,
                 seed,
                 mismatch,
@@ -257,6 +334,7 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
                 config["memory_budget"],
                 decay_tau,
                 "mismatch",
+                matrix_cache,
             )
             all_rows.extend(rows)
             all_diagnostics.extend(diag)
@@ -268,8 +346,10 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
             for seed in config["test_seeds"]:
                 rows, diag = run_one(
                     config,
-                    model,
-                    tokenizer,
+                    decision_model,
+                    decision_tokenizer,
+                    descriptive_model,
+                    descriptive_tokenizer,
                     semantic_encoder,
                     seed,
                     mismatch,
@@ -277,6 +357,7 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
                     budget,
                     decay_tau,
                     "budget",
+                    matrix_cache,
                 )
                 all_rows.extend(rows)
                 all_diagnostics.extend(diag)
@@ -287,8 +368,10 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
         for seed in config["test_seeds"]:
             rows, diag = run_one(
                 config,
-                model,
-                tokenizer,
+                decision_model,
+                decision_tokenizer,
+                descriptive_model,
+                descriptive_tokenizer,
                 semantic_encoder,
                 seed,
                 1.0,
@@ -296,6 +379,7 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
                 config["memory_budget"],
                 decay_tau,
                 "drift",
+                matrix_cache,
             )
             all_rows.extend(rows)
             all_diagnostics.extend(diag)
@@ -308,7 +392,10 @@ def run(config_path: Path, output_dir: Path, force_train: bool = False):
     diagnostics.to_csv(output_dir / "diagnostics.csv", index=False)
     _, _, tests = aggregate_and_analyze(config, raw, diagnostics, output_dir)
     manifest = environment_manifest(
-        config, training_metrics, time.time() - started, decay_tau
+        config,
+        {"utility": utility_training, "descriptive": descriptive_training},
+        time.time() - started,
+        decay_tau,
     )
     manifest["hypothesis_tests"] = tests
     (output_dir / "run_manifest.json").write_text(
@@ -328,4 +415,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

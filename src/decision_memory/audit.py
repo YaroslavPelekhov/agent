@@ -67,6 +67,9 @@ def audit(config_path: Path, artifact_dir: Path) -> dict:
         artifact_dir / "hypothesis_tests.json",
         artifact_dir / "run_manifest.json",
         artifact_dir.parent / "model" / "utility_cross_encoder.pt",
+        artifact_dir.parent / "model" / "descriptive_cross_encoder.pt",
+        artifact_dir.parent / "model" / "training_metrics_utility.json",
+        artifact_dir.parent / "model" / "training_metrics_descriptive.json",
     ]
     return {
         "status": "pass",

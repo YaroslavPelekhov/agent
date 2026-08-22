@@ -3,8 +3,10 @@ import numpy as np
 from decision_memory.environment import (
     changed_rules,
     empirical_alignment,
+    generate_descriptive_pairs,
     generate_session,
     generate_utility_pairs,
+    render_text,
 )
 
 
@@ -39,3 +41,19 @@ def test_training_topic_relation_is_not_a_label_shortcut():
     )
     # The utility-label rate must be invariant to topic match up to sampling noise.
     assert abs(labels[same_topic].mean() - labels[~same_topic].mean()) < 0.04
+
+
+def test_matched_descriptive_objective_uses_identical_pair_budget():
+    utility_q, utility_m, utility_y = generate_utility_pairs(23, 250)
+    desc_q, desc_m, desc_y = generate_descriptive_pairs(23, 250)
+    assert utility_q == desc_q
+    assert utility_m == desc_m
+    assert len(utility_y) == len(desc_y) == 250
+
+
+def test_evaluation_wording_holds_out_internal_codenames():
+    training_text = render_text(0, 0, 0, split="train")
+    evaluation_text = render_text(0, 0, 0, split="eval")
+    assert "qevora" in training_text
+    assert "qevora" not in evaluation_text
+    assert training_text != evaluation_text

@@ -2,21 +2,19 @@
 
 ## Frozen protocol
 
-The retained experiment uses three disjoint sources of randomness:
+Three sources of randomness are disjoint:
 
-- utility cross-encoder training: seeds `1701` and `2701`;
+- cross-encoder training: seeds `3101` (utility) and `3102` (descriptive);
 - temporal-decay selection: development seeds `9001, 9007, 9011, 9013`;
 - reported evaluation: the 12 seeds in `configs/main.json`.
 
-No reported test outcome is used to train the transformer or select the decay constant. The selected value is `tau=4.0`; all candidate values and development scores are retained in `artifacts/main/decay_calibration.json`.
+No reported evaluation outcome trains either transformer or selects temporal decay. The development-selected value is `tau=8.0`; all candidates and seed-level development scores remain in `artifacts/main/decay_calibration.json`. Training and test use different natural-language renderings of the latent conventions.
 
 ## Exact commands
 
-From the repository root:
-
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+source .venv/bin/activate             # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
 python -m pytest
@@ -27,30 +25,38 @@ python -m decision_memory.experiment \
 python -m decision_memory.audit \
   --config configs/main.json \
   --artifacts artifacts/main
+python scripts/build_release_artifacts.py
 ```
 
-The retained Windows/CUDA run took about 22.5 minutes on an NVIDIA RTX 4070 Ti SUPER. CPU execution is supported but substantially slower. The Hugging Face model `google/bert_uncased_L-2_H-128_A-2` is downloaded on first use.
+The retained Windows/CUDA run took 1,082.9 seconds (18.0 minutes) on an NVIDIA RTX 4070 Ti SUPER with PyTorch 2.5.1+cu121. CPU execution is supported but slower. The specified Hugging Face checkpoint is downloaded on first use.
 
 ## Artifact map
 
-| Question | Artifact |
+| Question | Evidence |
 |---|---|
-| Exact configuration | `configs/main.json` |
-| Transformer training curve | `artifacts/model/training_metrics.json` |
-| Frozen transformer weights | `artifacts/model/utility_cross_encoder.pt` |
-| Decay development audit | `artifacts/main/decay_calibration.json` |
+| Exact experimental grid | `configs/main.json` |
+| Frozen hypotheses and estimands | `PROTOCOL.md` |
+| Utility model learning curve | `artifacts/model/training_metrics_utility.json` |
+| Matched descriptive learning curve | `artifacts/model/training_metrics_descriptive.json` |
+| Frozen transformer weights | `artifacts/model/*_cross_encoder.pt` |
+| Decay selection audit | `artifacts/main/decay_calibration.json` |
 | Every evaluated decision | `artifacts/main/episode_results.csv` |
-| Seed-level independent units | `artifacts/main/seed_summary.csv` |
-| Pre/early/late drift summaries | `artifacts/main/seed_phase_summary.csv` |
+| Independent seed-level units | `artifacts/main/seed_summary.csv` |
+| Drift phase summaries | `artifacts/main/seed_phase_summary.csv` |
 | Mechanism correlations | `artifacts/main/diagnostics.csv` |
-| Preregistered paired contrasts | `artifacts/main/hypothesis_tests.json` |
-| Runtime and software manifest | `artifacts/main/run_manifest.json` |
+| Primary paired contrasts | `artifacts/main/hypothesis_tests.json` |
+| Publication tables | `artifacts/main/headline_results.csv`, `mechanism_results.csv`, `drift_results.csv` |
+| Runtime and software environment | `artifacts/main/run_manifest.json` |
 | Cardinality and SHA-256 audit | `artifacts/main/integrity_audit.json` |
 
 ## Integrity conditions
 
-The audit requires exactly 204 seed-condition configurations, 7 methods, 196 evaluated decisions per method and configuration, and 279,888 unique decision rows. It checks method completeness, time bounds, binary outcomes, budget compliance and disjoint development/test seeds, then hashes the retained evidence files.
+The release audit requires exactly 204 seed-condition configurations, 8 methods, 196 evaluated decisions per method and configuration, and 319,872 unique decision rows. It checks method completeness, time bounds, binary outcomes, bank-budget compliance, and disjoint development/evaluation seeds before hashing retained evidence and both model checkpoints.
+
+## Statistical unit
+
+The independent unit is a generated session seed. Accuracy is first aggregated within each seed-condition-method cell. Reported paired intervals resample the 12 seed-wise contrasts with 10,000 bootstrap draws. Timesteps are never treated as independent replicates.
 
 ## Scope of reproducibility
 
-The repository reproduces the controlled synthetic claim. It does not reproduce DeMem, conversational benchmarks, or the benchmark runs in the supplied anonymous review manuscript. Those works informed the research question and protocol discipline, not the retained numbers here.
+The repository reproduces the controlled synthetic claim only. It does not reproduce unrelated conversational benchmarks or external manuscript experiments. The supplied manuscript informed the research question and reporting discipline, not the retained numbers.

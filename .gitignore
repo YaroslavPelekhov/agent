@@ -2,3 +2,8 @@
 __pycache__/
 .pytest_cache/
 *.pyc
+tmp/
+output/*
+!output/pdf/
+output/pdf/*
+!output/pdf/decision_impact_memory_report.pdf

@@ -1,0 +1,28 @@
+{
+  "title": "When Similarity Misleads",
+  "status": "camera-ready research artifact",
+  "integrity_status": "pass",
+  "evaluated_rows": 319872,
+  "independent_test_seeds": 12,
+  "methods": [
+    "no_memory",
+    "random",
+    "recency",
+    "semantic",
+    "descriptive_xe",
+    "decision",
+    "temporal_decision",
+    "oracle"
+  ],
+  "primary_evidence": "artifacts/main/hypothesis_tests.json",
+  "generated_tables": [
+    "artifacts/main/headline_results.csv",
+    "artifacts/main/mechanism_results.csv",
+    "artifacts/main/drift_results.csv"
+  ],
+  "camera_ready_report": {
+    "path": "output/pdf/decision_impact_memory_report.pdf",
+    "bytes": 756894,
+    "sha256": "5e44b68e7d09a281371be8e7c699f8851fb1bd8198ca4b59c83c95676b682d5a"
+  }
+}

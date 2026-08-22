@@ -10,11 +10,11 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 from transformers import AutoModel, AutoTokenizer
 
-from .environment import generate_utility_pairs
+from .environment import generate_descriptive_pairs, generate_utility_pairs
 
 
-class UtilityCrossEncoder(nn.Module):
-    """Small transformer that predicts whether one memory changes a decision usefully."""
+class PairCrossEncoder(nn.Module):
+    """Small transformer trained on one explicitly declared pairwise objective."""
 
     def __init__(self, base_model: str):
         super().__init__()
@@ -54,13 +54,16 @@ def train_or_load(
     batch_size: int,
     learning_rate: float,
     max_length: int,
+    objective: str = "utility",
     force: bool = False,
-) -> tuple[UtilityCrossEncoder, object, dict]:
+) -> tuple[PairCrossEncoder, object, dict]:
+    if objective not in {"utility", "descriptive"}:
+        raise ValueError("objective must be 'utility' or 'descriptive'")
     output_dir.mkdir(parents=True, exist_ok=True)
-    checkpoint = output_dir / "utility_cross_encoder.pt"
-    metadata_path = output_dir / "training_metrics.json"
+    checkpoint = output_dir / f"{objective}_cross_encoder.pt"
+    metadata_path = output_dir / f"training_metrics_{objective}.json"
     tokenizer = AutoTokenizer.from_pretrained(base_model)
-    model = UtilityCrossEncoder(base_model)
+    model = PairCrossEncoder(base_model)
     device = default_device()
 
     if checkpoint.exists() and metadata_path.exists() and not force:
@@ -69,8 +72,11 @@ def train_or_load(
         model.to(device).eval()
         return model, tokenizer, json.loads(metadata_path.read_text(encoding="utf-8"))
 
-    train_q, train_m, train_y = generate_utility_pairs(1701, n_train)
-    val_q, val_m, val_y = generate_utility_pairs(2701, n_validation)
+    pair_generator = (
+        generate_utility_pairs if objective == "utility" else generate_descriptive_pairs
+    )
+    train_q, train_m, train_y = pair_generator(1701, n_train)
+    val_q, val_m, val_y = pair_generator(2701, n_validation)
     train_tokens = _tokenize_pairs(tokenizer, train_q, train_m, max_length)
     val_tokens = _tokenize_pairs(tokenizer, val_q, val_m, max_length)
 
@@ -80,7 +86,18 @@ def train_or_load(
     val_ds = TensorDataset(
         val_tokens["input_ids"], val_tokens["attention_mask"], torch.from_numpy(val_y)
     )
-    loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
+    training_seed = 3101 if objective == "utility" else 3102
+    torch.manual_seed(training_seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(training_seed)
+        torch.backends.cuda.enable_flash_sdp(False)
+        torch.backends.cuda.enable_mem_efficient_sdp(False)
+        torch.backends.cuda.enable_math_sdp(True)
+    torch.use_deterministic_algorithms(True, warn_only=True)
+    loader_generator = torch.Generator().manual_seed(training_seed)
+    loader = DataLoader(
+        train_ds, batch_size=batch_size, shuffle=True, generator=loader_generator
+    )
     val_loader = DataLoader(val_ds, batch_size=batch_size * 2)
 
     counts = np.bincount(train_y, minlength=2)
@@ -136,11 +153,15 @@ def train_or_load(
     model.load_state_dict(best_state)
     model.to(device).eval()
     metadata = {
+        "objective": objective,
         "base_model": base_model,
         "train_examples": n_train,
         "validation_examples": n_validation,
         "positive_rate_train": float(train_y.mean()),
         "best_validation_accuracy": best_accuracy,
+        "training_seed": training_seed,
+        "train_wording": "coded convention templates",
+        "evaluation_wording": "held-out uncoded convention templates",
         "history": history,
         "device": str(device),
     }
@@ -152,7 +173,7 @@ def train_or_load(
 
 @torch.inference_mode()
 def score_pairs(
-    model: UtilityCrossEncoder,
+    model: PairCrossEncoder,
     tokenizer,
     queries: list[str],
     memories: list[str],
@@ -210,4 +231,3 @@ class SemanticEncoder:
             pooled = torch.nn.functional.normalize(pooled, dim=-1)
             vectors.append(pooled.cpu().numpy())
         return np.concatenate(vectors)
-

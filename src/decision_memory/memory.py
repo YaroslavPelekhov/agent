@@ -9,12 +9,22 @@ from scipy.stats import spearmanr
 from .environment import Session
 
 
-METHODS = ("no_memory", "random", "recency", "semantic", "decision", "temporal_decision", "oracle")
+METHODS = (
+    "no_memory",
+    "random",
+    "recency",
+    "semantic",
+    "descriptive_xe",
+    "decision",
+    "temporal_decision",
+    "oracle",
+)
 
 
 @dataclass(frozen=True)
 class PairMatrices:
     semantic: np.ndarray
+    descriptive: np.ndarray
     decision: np.ndarray
 
 
@@ -31,11 +41,13 @@ def build_pair_indices(length: int, max_budget: int) -> tuple[list[int], list[in
 def make_pair_matrices(
     semantic_embeddings: np.ndarray,
     decision_scores: np.ndarray,
+    descriptive_scores: np.ndarray,
     pair_queries: list[int],
     pair_memories: list[int],
 ) -> PairMatrices:
     n = len(semantic_embeddings)
     semantic = np.full((n, n), -np.inf, dtype=np.float32)
+    descriptive = np.full((n, n), -np.inf, dtype=np.float32)
     decision = np.full((n, n), -np.inf, dtype=np.float32)
     sims = np.sum(
         semantic_embeddings[np.asarray(pair_queries)]
@@ -43,8 +55,11 @@ def make_pair_matrices(
         axis=1,
     )
     semantic[pair_queries, pair_memories] = sims
+    descriptive[pair_queries, pair_memories] = descriptive_scores
     decision[pair_queries, pair_memories] = decision_scores
-    return PairMatrices(semantic=semantic, decision=decision)
+    return PairMatrices(
+        semantic=semantic, descriptive=descriptive, decision=decision
+    )
 
 
 def _top_k(indices: np.ndarray, scores: np.ndarray, k: int) -> np.ndarray:
@@ -84,6 +99,10 @@ def _select(
         selected = _top_k(candidates, raw, k)
         weights = np.exp((matrices.semantic[t, selected] - np.max(matrices.semantic[t, selected])) / 0.08)
         return selected, weights
+    if method == "descriptive_xe":
+        raw = matrices.descriptive[t, candidates]
+        selected = _top_k(candidates, raw, k)
+        return selected, np.clip(matrices.descriptive[t, selected], 1e-4, 1.0)
     if method == "decision":
         raw = matrices.decision[t, candidates]
         selected = _top_k(candidates, raw, k)
@@ -179,15 +198,21 @@ def evaluate_session(
     diagnostics: list[dict] = []
     all_sem: list[float] = []
     all_dec: list[float] = []
+    all_desc: list[float] = []
     all_utility: list[int] = []
     all_same_rule: list[int] = []
     for t in range(burn_in, len(session.steps)):
         candidates = np.arange(max(0, t - budget), t, dtype=int)
         all_sem.extend(matrices.semantic[t, candidates].tolist())
         all_dec.extend(matrices.decision[t, candidates].tolist())
+        all_desc.extend(matrices.descriptive[t, candidates].tolist())
         all_utility.extend((actions[candidates] == actions[t]).astype(int).tolist())
         all_same_rule.extend((rules[candidates] == rules[t]).astype(int).tolist())
-    for score_name, scores in (("semantic", all_sem), ("decision", all_dec)):
+    for score_name, scores in (
+        ("semantic", all_sem),
+        ("descriptive_xe", all_desc),
+        ("decision", all_dec),
+    ):
         utility_rho = spearmanr(scores, all_utility).statistic
         rule_rho = spearmanr(scores, all_same_rule).statistic
         diagnostics.append(
@@ -203,4 +228,3 @@ def evaluate_session(
             }
         )
     return rows, diagnostics
-
