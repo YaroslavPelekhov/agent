@@ -22,7 +22,7 @@
   ],
   "camera_ready_report": {
     "path": "output/pdf/decision_impact_memory_report.pdf",
-    "bytes": 756894,
-    "sha256": "5e44b68e7d09a281371be8e7c699f8851fb1bd8198ca4b59c83c95676b682d5a"
+    "bytes": 962301,
+    "sha256": "451dd06217a743e0371757133e28fdc9f71b8d31a827f89bb213710ae0a231fe"
   }
 }

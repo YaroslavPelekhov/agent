@@ -67,15 +67,22 @@ python -m decision_memory.audit --config configs/main.json --artifacts artifacts
 python scripts/build_release_artifacts.py
 ```
 
+Build the canonical paper from LaTeX (a TeX distribution with `pdflatex` and BibTeX is required):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File paper/build.ps1
+```
+
 The retained CUDA run took 18.0 minutes on an NVIDIA RTX 4070 Ti SUPER. A lightweight test suite does not download or train a transformer.
 
 ### Research artifact
 
-- [Research report](REPORT.md) - full argument, estimands, results, mechanism checks, and limitations.
+- [Canonical LaTeX report](paper/main.tex) - publication source for the main report; bibliography is in [`paper/references.bib`](paper/references.bib).
+- [Research report](REPORT.md) - web-readable companion with the full argument, estimands, results, mechanism checks, and limitations.
 - [Frozen protocol](PROTOCOL.md) - interventions, partitions, primary contrasts, and claim boundaries.
 - [Reproducibility guide](REPRODUCIBILITY.md) - exact commands and evidence map.
 - [Model and data cards](CARDS.md) - intended use, data generation, risks, and non-claims.
-- [Camera-ready PDF](output/pdf/decision_impact_memory_report.pdf) - typeset report with figures and tables.
+- [Camera-ready PDF](output/pdf/decision_impact_memory_report.pdf) - compiled from the canonical LaTeX source with figures, tables, equations, and references.
 - [`artifacts/main/integrity_audit.json`](artifacts/main/integrity_audit.json) - release hashes and invariant checks.
 
 ### Scope

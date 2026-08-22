@@ -28,6 +28,14 @@ python -m decision_memory.audit \
 python scripts/build_release_artifacts.py
 ```
 
+The publication PDF is generated independently from the retained evidence using the canonical LaTeX source:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File paper/build.ps1
+```
+
+This runs `pdflatex`, BibTeX, and two final `pdflatex` passes, then writes `output/pdf/decision_impact_memory_report.pdf`.
+
 The retained Windows/CUDA run took 1,082.9 seconds (18.0 minutes) on an NVIDIA RTX 4070 Ti SUPER with PyTorch 2.5.1+cu121. CPU execution is supported but slower. The specified Hugging Face checkpoint is downloaded on first use.
 
 ## Artifact map
@@ -48,6 +56,8 @@ The retained Windows/CUDA run took 1,082.9 seconds (18.0 minutes) on an NVIDIA R
 | Publication tables | `artifacts/main/headline_results.csv`, `mechanism_results.csv`, `drift_results.csv` |
 | Runtime and software environment | `artifacts/main/run_manifest.json` |
 | Cardinality and SHA-256 audit | `artifacts/main/integrity_audit.json` |
+| Canonical paper source | `paper/main.tex`, `paper/references.bib` |
+| Deterministic PDF build entry point | `paper/build.ps1` |
 
 ## Integrity conditions
 

@@ -1,4 +1,4 @@
-"""Build the camera-ready research report as a self-contained PDF."""
+"""Legacy ReportLab fallback; the canonical report is ``paper/main.tex``."""
 
 from __future__ import annotations
 

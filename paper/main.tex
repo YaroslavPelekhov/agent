@@ -1,0 +1,673 @@
+\documentclass[10pt]{article}
+
+\usepackage[a4paper,top=22mm,bottom=23mm,left=21mm,right=21mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{natbib}
+\usepackage{hyperref}
+\usepackage{url}
+
+\definecolor{navy}{HTML}{112A46}
+\definecolor{blue}{HTML}{2364AA}
+\definecolor{red}{HTML}{C8443E}
+\definecolor{teal}{HTML}{1C7C7D}
+\definecolor{lightblue}{HTML}{EEF3F7}
+\definecolor{lightred}{HTML}{FAECEB}
+\definecolor{midgray}{HTML}{617181}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  citecolor=teal,
+  urlcolor=blue,
+  pdftitle={When Similarity Misleads: Decision-Impact Retrieval for Budgeted Lifelong Agents},
+  pdfauthor={Yaroslav Pelekhov},
+  pdfsubject={Controlled study of decision-impact retrieval for lifelong-agent memory}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{midgray}WHEN SIMILARITY MISLEADS}
+\fancyhead[R]{\footnotesize\color{midgray}DECISION-IMPACT RETRIEVAL}
+\fancyfoot[L]{\footnotesize\color{midgray}Yaroslav Pelekhov \textbar{} Research artifact 0.2.0}
+\fancyfoot[R]{\footnotesize\color{midgray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\titleformat{\section}
+  {\Large\bfseries\color{navy}}{\thesection}{0.65em}{}
+\titleformat{\subsection}
+  {\large\bfseries\color{blue}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}
+  {\normalsize\bfseries\color{teal}}{\thesubsubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.65em}
+\titlespacing*{\subsection}{0pt}{1.2em}{0.45em}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.52em}
+\raggedbottom
+\setlist{nosep,leftmargin=1.5em}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\renewcommand{\arraystretch}{1.16}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\newcommand{\DIR}{\textsc{DIR}}
+\newcommand{\DescXE}{\textsc{Descriptive-XE}}
+\newcommand{\CI}{\ensuremath{95\%\ \mathrm{CI}}}
+\newcommand{\pp}{\,pp}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\newcommand{\resultbox}[1]{%
+  \begin{center}
+  \setlength{\fboxsep}{10pt}%
+  \fcolorbox{red}{lightred}{\parbox{0.92\textwidth}{#1}}
+  \end{center}
+}
+
+\newcommand{\methodbox}[1]{%
+  \begin{center}
+  \setlength{\fboxsep}{9pt}%
+  \fcolorbox{teal}{lightblue}{\parbox{0.92\textwidth}{#1}}
+  \end{center}
+}
+
+\begin{document}
+
+\pagenumbering{roman}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{14mm}
+  {\small\bfseries\color{teal}CONTROLLED LIFELONG-AGENT MEMORY STUDY\par}
+  \vspace{8mm}
+  {\fontsize{30}{34}\selectfont\bfseries\color{navy}
+    When Similarity Misleads\par}
+  \vspace{4mm}
+  {\Large\color{blue}
+    Decision-Impact Retrieval for Budgeted Lifelong Agents\par}
+  \vspace{7mm}
+  {\color{red}\rule{\textwidth}{1.5pt}}
+  \vspace{5mm}
+
+  {\large Yaroslav Pelekhov\par}
+  {\small Strengthened research artifact 0.2.0 \textbar{} 22 August 2026\par}
+  \vspace{12mm}
+
+  \resultbox{%
+    \textbf{Headline result.} Against an architecture-, data-, and
+    compute-matched descriptive cross-encoder, \DIR{} is
+    \textbf{$6.5$ percentage points worse} when description and utility are
+    aligned, but \textbf{$61.1$ points better} under maximal mismatch. The
+    paired difference-in-differences is \textbf{$+67.7$ points},
+    \CI{} $[65.5,69.7]$.
+  }
+
+  \vspace{8mm}
+  \begin{abstract}
+  Long-running agents must compress interaction histories into a small set of
+  memories. Most retrieval systems rank the past by descriptive similarity,
+  although the operational target is whether an experience improves the
+  current decision. We isolate this distinction in a controlled sequential
+  text environment whose intervention continuously decouples surface topic
+  from the convention that determines the correct action. We compare a
+  4.39M-parameter Decision-Impact Retrieval (\DIR) cross-encoder with frozen
+  semantic cosine retrieval and an architecture-, data-, and compute-matched
+  descriptive cross-encoder. All methods share a FIFO memory bank, five
+  runtime context slots, a common action rule, and held-out evaluation wording.
+  The matched descriptive model wins under alignment; \DIR{} wins by $61.1$
+  points under maximal mismatch. Mechanism diagnostics show the corresponding
+  collapse of descriptive score--utility correlation. Increasing persistent
+  capacity does not rescue the mismatched descriptive objective. Under abrupt
+  rule drift, time decay helps during severe early drift but harms mild and
+  late regimes, showing that decision relevance is regime-conditional. The
+  retained artifact contains 319,872 evaluated decisions, disjoint
+  training/development/test partitions, paired seed-level uncertainty, model
+  weights, and a passing hash-based integrity audit.
+  \end{abstract}
+
+  \vfill
+  \textbf{Keywords:} lifelong agents; memory retrieval; decision impact;
+  semantic similarity; concept drift; reproducible research
+
+  \vspace{5mm}
+  \small
+  Code and artifacts: \url{https://github.com/YaroslavPelekhov/agent}
+\end{titlepage}
+\pagenumbering{arabic}
+
+\section{Introduction}
+
+Retrieval-augmented systems usually operationalize relevance as semantic
+similarity between a query and stored text \citep{lewis2020rag,karpukhin2020dpr}.
+This is natural when lexical or topical proximity predicts which information
+changes the answer. It is less defensible for a lifelong agent whose memory
+contains actions and outcome feedback: a superficially similar episode may
+encode the wrong convention, whereas a dissimilar episode may contain exactly
+the action rule that transfers.
+
+We separate two targets:
+\begin{enumerate}
+  \item \textbf{descriptive relevance}: does the stored episode resemble the
+        current query?;
+  \item \textbf{decision relevance}: would the stored feedback support the
+        correct action for the current query?
+\end{enumerate}
+Many evaluations align these quantities by construction. A method can then
+perform well without revealing whether semantic geometry is intrinsically
+appropriate or merely correlated with utility in that benchmark. Our design
+instead manipulates the alignment itself while holding model capacity, bank
+capacity, context slots, and the downstream action policy fixed.
+
+The design follows the broader intuition of rate--distortion theory: a compact
+representation should preserve distinctions that matter to a chosen fidelity
+criterion, rather than reconstruct every descriptive detail
+\citep{shannon1959coding}. It also differs from memory networks
+\citep{sukhbaatar2015memory} and parameter-centric continual-learning methods
+\citep{kirkpatrick2017ewc} by isolating retrieval from a persistent episodic
+bank.
+
+The primary hypothesis is an interaction, not universal dominance. A strong
+descriptive retriever should be preferable when topic predicts the useful
+convention. \DIR{} should degrade less as topic and action utility are
+decoupled. The desired result is therefore a controlled reversal.
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item A sequential textual environment with an explicit intervention on
+        semantic--utility alignment.
+  \item A decision-impact cross-encoder and an architecture-, data-, and
+        compute-matched descriptive cross-encoder.
+  \item Paired seed-level inference over a retained 319,872-decision artifact,
+        supported by mechanism and capacity analyses.
+  \item A boundary experiment showing that unqualified decision relevance
+        becomes stale after regime change.
+\end{itemize}
+
+\section{Controlled Environment}
+
+At step $t$, the environment emits a textual request $x_t$ with a surface topic
+$z_t\in\{1,\ldots,8\}$, a latent convention
+$r_t\in\{1,\ldots,8\}$, and a correct action
+$a_t^\star=f(r_t)\in\{1,\ldots,4\}$. After acting, the agent observes the
+correct tool as feedback $y_t=a_t^\star$. The tuple
+$e_t=(x_t,y_t,t)$ enters a FIFO bank $M_t$ with capacity $B$.
+
+\subsection{Semantic--utility mismatch intervention}
+
+The intervention parameter $\alpha\in[0,1]$ controls topic--convention coupling:
+\begin{equation}
+  z_t =
+  \begin{cases}
+    r_t \bmod 8, & \text{with probability } 1-\alpha,\\
+    \mathrm{Uniform}\{1,\ldots,8\}, & \text{with probability } \alpha.
+  \end{cases}
+  \label{eq:generator}
+\end{equation}
+At $\alpha=0$, topic identifies convention, making descriptive similarity a
+valid proxy for transferable feedback. At $\alpha=1$, topic and convention are
+independent: similar requests may require different actions and dissimilar
+requests may share a rule. The action mapping, text length, ontology, model
+capacity, bank policy, and number of retrieved items remain fixed.
+
+\subsection{Lexical holdout}
+
+Model-development pairs use coded convention descriptions. Sequential
+evaluation uses uncoded natural-language renderings with different cue
+templates. Training codenames never occur in evaluated queries or stored test
+experiences. This tests lexical transfer within the same latent ontology rather
+than exact template memorization.
+
+\subsection{Drift intervention}
+
+For the boundary experiment, a fraction
+$\delta\in\{0,.25,.5,1\}$ of convention--action mappings changes at the session
+midpoint. Early post-drift performance covers the first $B=32$ decisions, when
+old and new evidence coexist. Late performance begins after the FIFO bank has
+refilled.
+
+\section{Memory Methods}
+
+All non-oracle methods observe the same bank
+$M_t=\{e_i:\max(0,t-B)\leq i<t\}$ and retrieve $k=5$ items. The common action
+rule is a weighted vote over stored feedback:
+\begin{equation}
+  \hat a_t=\arg\max_{a}\sum_{i\in R_t}w_{it}\,\mathbb{1}[y_i=a].
+  \label{eq:vote}
+\end{equation}
+Thus end accuracy differs only through retrieval indices $R_t$ and their
+weights $w_{it}$.
+
+\subsection{Decision-Impact Retrieval}
+
+\DIR{} uses a binary BERT cross-encoder with score
+\begin{equation}
+  s_\theta(e_i,x_t)
+  =P_\theta(y_i=a_t^\star\mid x_i,y_i,x_t).
+  \label{eq:dir}
+\end{equation}
+The target is one when applying stored feedback $y_i$ to the paired query would
+be correct. At test time $a_t^\star$ is not observed; the frozen model estimates
+transfer from text and stored feedback. The top $k$ scores are retrieved and
+$w_{it}=\mathrm{clip}(s_\theta,10^{-4},1)$.
+
+\subsection{Matched descriptive cross-encoder}
+
+\DescXE{} uses the same 4.39M-parameter BERT backbone and binary head, 12,000
+training pairs, 2,000 validation pairs, three epochs, batch size 64, learning
+rate $3\times 10^{-5}$, maximum length, and inference implementation. Its only
+substantive difference is the target:
+\begin{equation}
+  d_\phi(e_i,x_t)=P_\phi(z_i=z_t\mid x_i,x_t).
+  \label{eq:desc}
+\end{equation}
+Validation accuracy is 100.0\% for the descriptive objective and 88.6\% for the
+harder utility objective. This matched control isolates the retrieval target
+rather than comparing a trainable model with a frozen baseline.
+
+\subsection{Additional baselines}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Retrieval rules and their experimental roles.}
+\label{tab:methods}
+\begin{tabularx}{\textwidth}{@{}lYY@{}}
+\toprule
+Method & Ranking rule & Purpose \\
+\midrule
+Semantic cosine & Cosine of frozen transformer representations
+  & Standard descriptive baseline \\
+Recency & Five newest bank entries & Age-only baseline \\
+Random & Seeded sample from the same bank & Uninformed retrieval \\
+Temporal \DIR & $\operatorname{logit}(s_\theta)-\mathrm{age}/\tau$,
+  $\tau=8$ & Staleness boundary \\
+No memory & No retrieved evidence & Diagnostic lower control \\
+Oracle & Evaluator-known action transfer & Diagnostic ceiling \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Semantic weights use a temperature-scaled exponential of cosine similarity.
+Temporal \DIR{} weights selected evidence by
+$s_\theta\exp(-\mathrm{age}/\tau)$; $\tau$ is selected using development seeds
+only. The oracle is never included in a substantive claim.
+
+\section{Experimental Protocol}
+
+\subsection{Frozen partitions and grid}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Disjoint sources of randomness.}
+\label{tab:partitions}
+\begin{tabularx}{\textwidth}{@{}l l Y Y@{}}
+\toprule
+Partition & Seeds & Permitted use & Leakage barrier \\
+\midrule
+Utility training & 3101 & Fit \DIR{} weights & Coded wording \\
+Descriptive training & 3102 & Fit matched baseline & Coded wording \\
+Decay development & 9001, 9007, 9011, 9013 & Select $\tau$ only
+  & No reported outcomes \\
+Evaluation & 12 held-out seeds & All reported results & Uncoded wording \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The evaluation crosses 12 test seeds with five mismatch values, both mismatch
+endpoints over four budgets $B\in\{8,16,32,64\}$, and four drift settings.
+Sessions contain 220 steps; a 24-step burn-in leaves 196 scored decisions per
+configuration and method:
+\[
+  204\ \text{configurations}\times 8\ \text{methods}\times
+  196\ \text{decisions}=319{,}872\ \text{rows}.
+\]
+
+\subsection{Primary estimands}
+
+Let $A_{s,m}(\alpha)$ be accuracy for seed $s$, method $m$, and mismatch
+$\alpha$ at $B=32$. The central estimand is
+\begin{align}
+  \Delta_{\mathrm{DiD}}
+  ={}& \mathbb{E}_s[A_{s,\DIR}(1)-A_{s,\DescXE}(1)] \nonumber\\
+    &-\mathbb{E}_s[A_{s,\DIR}(0)-A_{s,\DescXE}(0)].
+  \label{eq:did}
+\end{align}
+We also retain both endpoint contrasts and the analogous contrasts against
+semantic cosine retrieval.
+
+\subsection{Uncertainty and diagnostic metrics}
+
+The independent unit is a generated session seed. Accuracy is first aggregated
+within seed--condition--method cells. Confidence intervals are paired
+percentile-bootstrap intervals over the 12 seed-wise contrasts, using 10,000
+draws and frozen bootstrap seed 20260821. Timesteps are never treated as
+independent replicates. We report score correlation with true pair utility and
+latent rule equality, plus retrieved-action and retrieved-rule precision.
+
+\clearpage
+\section{Results}
+
+\subsection{Primary result: a controlled reversal}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\textwidth]{artifacts/main/mismatch_accuracy.png}
+  \caption{Held-out accuracy as semantic--utility mismatch increases
+  ($B=32$, $k=5$). Lines are seed means; bands show across-seed uncertainty.
+  The matched descriptive model dominates under alignment and collapses as
+  topic separates from decision utility.}
+  \label{fig:mismatch}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Primary paired contrasts over 12 evaluation seeds. Positive estimates
+favor \DIR.}
+\label{tab:primary}
+\begin{tabularx}{\textwidth}{@{}Y C{25mm} C{40mm}@{}}
+\toprule
+Contrast & Estimate & 95\% bootstrap CI \\
+\midrule
+\DIR{} $-$ \DescXE{}, $\alpha=0$ & $-6.5\pp$ & $[-8.1,-5.0]$ \\
+\DIR{} $-$ \DescXE{}, $\alpha=1$ & $+61.1\pp$ & $[+58.9,+63.2]$ \\
+Difference-in-differences & $\mathbf{+67.7\pp}$ &
+  $\mathbf{[+65.5,+69.7]}$ \\
+\addlinespace
+\DIR{} $-$ semantic, $\alpha=0$ & $+0.2\pp$ & $[-1.7,+2.1]$ \\
+\DIR{} $-$ semantic, $\alpha=1$ & $+61.6\pp$ & $[+59.5,+63.6]$ \\
+Semantic difference-in-differences & $+61.4\pp$ & $[+59.1,+63.8]$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+At $\alpha=0$, \DescXE{} reaches 98.9\% accuracy, compared with 92.3\% for
+\DIR{} and 92.2\% for semantic cosine. At $\alpha=1$, \DIR{} retains 87.2\%,
+whereas \DescXE{} and semantic cosine fall to 26.1\% and 25.7\%, near the
+four-action chance level. Intermediate mismatch values produce a monotonic
+separation for descriptive retrieval, while \DIR{} remains above 86\%.
+
+\resultbox{%
+  \textbf{Interpretation.} The aligned loss is part of the evidence: \DIR{} is
+  not simply a stronger generic text matcher. The descriptive objective is best
+  when description predicts consequence. Decision supervision becomes valuable
+  specifically when that assumption is violated.
+}
+
+\subsection{Mechanism: retrieval quality moves with accuracy}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{artifacts/main/retrieval_diagnostics.png}
+  \caption{Mean Spearman correlation between retrieval scores and true pair
+  utility. Descriptive scores lose diagnostic value as mismatch breaks
+  topic--rule coupling; the \DIR{} score remains informative.}
+  \label{fig:diagnostics}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Mechanism diagnostics at the intervention endpoints.}
+\label{tab:mechanism}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Regime & Score & Utility $\rho$ & Rule $\rho$ & Rule prec. & Action prec. \\
+\midrule
+\multirow{3}{*}{$\alpha=0$}
+ & \DIR & .356 & .533 & .723 & .763 \\
+ & \DescXE & .370 & .569 & .725 & .771 \\
+ & Semantic cosine & .383 & .568 & .723 & .776 \\
+\addlinespace
+\multirow{3}{*}{$\alpha=1$}
+ & \DIR & \textbf{.317} & \textbf{.489} & \textbf{.630} & \textbf{.682} \\
+ & \DescXE & .015 & .016 & .131 & .261 \\
+ & Semantic cosine & .022 & .026 & .134 & .260 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At alignment, all three scores recover useful structure. At full mismatch,
+both descriptive scores become nearly uncorrelated with pair utility and latent
+rule identity. \DIR{} retains substantial correlation and selects memories
+whose actions transfer. The intermediate retrieval variable therefore changes
+in the direction predicted by the proposed mechanism.
+
+\subsection{Capacity cannot repair the wrong objective}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{artifacts/main/budget_frontier.png}
+  \caption{Persistent-bank capacity frontier. All methods retain only $k=5$
+  memories in runtime context.}
+  \label{fig:budget}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Accuracy at representative bank capacities.}
+\label{tab:budget}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Regime & $B$ & \DescXE & Semantic & \DIR & Oracle \\
+\midrule
+Aligned & 8  & 69.7\% & 47.3\% & 54.1\% & 89.5\% \\
+Aligned & 32 & 98.9\% & 92.2\% & 92.3\% & 100.0\% \\
+Aligned & 64 & 99.9\% & 98.7\% & 98.8\% & 100.0\% \\
+\addlinespace
+Mismatch & 8  & 27.2\% & 26.9\% & 51.1\% & 89.9\% \\
+Mismatch & 32 & 26.1\% & 25.7\% & 87.2\% & 100.0\% \\
+Mismatch & 64 & 25.8\% & 27.7\% & 93.1\% & 100.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Under full mismatch, the candidate bank grows eightfold while descriptive
+retrieval remains near chance. \DIR{} rises from 51.1\% to 93.1\%. Persistent
+capacity is useful only when the ranking score can identify transferable
+evidence.
+
+\subsection{Boundary condition: decision utility becomes stale}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\textwidth]{artifacts/main/drift_boundary.png}
+  \caption{Accuracy in the first $B=32$ post-drift decisions. Temporal \DIR{}
+  uses $\tau=8$, selected only on development seeds.}
+  \label{fig:drift}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Early and late accuracy following controlled rule drift.}
+\label{tab:drift}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Changed rules & \DIR{} early & Temporal early & \DIR{} late & Temporal late \\
+\midrule
+25\%  & \textbf{82.8\%} & 70.3\% & \textbf{89.5\%} & 74.4\% \\
+50\%  & 65.6\% & \textbf{67.4\%} & \textbf{88.4\%} & 75.1\% \\
+100\% & 44.5\% & \textbf{56.0\%} & \textbf{88.4\%} & 71.4\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At complete drift, temporal decay improves early accuracy over ordinary \DIR{}
+by $11.5\pp$, \CI{} $[6.5,17.2]$. Ordinary \DIR{} still exceeds recency by
+$10.7\pp$, $[3.4,18.0]$. Yet decay harms at 25\% drift and remains worse after
+the bank refills. Decision relevance is conditional on regime validity; age
+should be gated by inferred change rather than penalized universally. This
+extends classical adaptive-window intuition \citep{bifet2007adwin} to
+decision-aware memory retrieval.
+
+\clearpage
+\section{Threats to Validity and Alternative Explanations}
+
+\subsection{Model capacity}
+
+The matched cross-encoder controls architecture, training-pair count, epochs,
+input length, optimizer settings, and inference route. The comparison changes
+the learning target. The experiment therefore supports a claim about utility
+supervision, not architectural superiority.
+
+\subsection{Lexical memorization}
+
+Held-out evaluation wording removes the training codenames and changes cue
+templates. Training and evaluation still share a generator and latent ontology,
+so the result demonstrates controlled lexical transfer rather than open-domain
+generalization.
+
+\subsection{Evaluator leakage}
+
+Latent rule identity and the current correct action construct development labels
+and score outcomes. They are unavailable to all non-oracle methods at test time.
+Unit tests assert causal retrieval, strict bank bounds, and absence of training
+codenames from evaluated sessions.
+
+\subsection{Dependence and multiplicity}
+
+Within-session timesteps are correlated. Inference avoids pseudoreplication by
+resampling session-level paired differences. Twelve seeds tightly resolve the
+large interaction but provide limited precision for small near-zero effects.
+Intervals are descriptive; no family-wise binary significance claim is made
+across secondary contrasts.
+
+\subsection{Synthetic scope}
+
+The environment has eight topics, eight conventions, four actions, templated
+language, and immediate correct feedback. A fixed evidence aggregator isolates
+retrieval rather than evaluating a full generative planner. The study does not
+measure privacy, deletion, adversarial memories, production latency, noisy
+feedback, or long-horizon compounding error. It identifies a failure mode and
+mechanism in a controlled environment, not universal superiority in deployed
+assistants.
+
+\section{Implications and Next Experiment}
+
+The evidence suggests that production memory should not choose once between
+semantic and utility retrieval. It should retain provenance-rich experiences
+and combine complementary relevance signals. Descriptive retrieval is preferable
+when topic reliably predicts consequence; decision-impact retrieval is preferable
+when outcome feedback reveals a different equivalence structure.
+
+\methodbox{%
+  \textbf{Proposed next experiment: drift-gated mixture retrieval.} Learn a
+  gate $g_t\in[0,1]$ from disagreement between descriptive and decision scores,
+  recent calibration residuals, and outcome change points. Rank with
+  $g_t s_\theta +(1-g_t)d_\phi$, and enable temporal decay only when a learned
+  hazard signal exceeds a frozen threshold. Evaluate delayed/noisy feedback,
+  gradual drift, and an untouched open-text domain. Compare against fixed
+  mixtures, unconditional decay, adaptive windows, and oracle regime labels.
+}
+
+This experiment would test whether the controlled reversal can become an
+adaptive policy without giving the agent the mismatch or drift parameter. It
+also exposes the key deployment risk: a utility model can amplify reward
+misspecification or stale feedback even when retrieval accuracy improves.
+
+\section{Conclusion}
+
+Similarity is useful only while the geometry of description tracks the geometry
+of consequence. When that relationship is experimentally broken, even a
+perfectly trained descriptive cross-encoder retrieves the wrong past with high
+confidence. A decision-impact objective preserves action-relevant structure and
+converts additional memory into better decisions. But decision impact itself
+becomes stale after regime change. Lifelong-agent memory should therefore be
+utility-aware, provenance-preserving, and explicitly conditional on the current
+regime.
+
+\section*{Artifact Availability}
+
+The repository retains the exact configuration, model weights, training
+histories, every evaluated decision, seed-level summaries, paired tests,
+mechanism diagnostics, figures, release metadata, and SHA-256 integrity audit:
+\begin{center}
+  \url{https://github.com/YaroslavPelekhov/agent}
+\end{center}
+
+\clearpage
+\bibliographystyle{plainnat}
+\bibliography{paper/references}
+
+\clearpage
+\appendix
+\section{Reproducibility Checklist}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Claim-to-evidence map.}
+\begin{tabularx}{\textwidth}{@{}Y Y Y@{}}
+\toprule
+Claim & Direct evidence & Boundary \\
+\midrule
+\DIR{} degrades less under mismatch & Endpoint contrasts and Eq.~\ref{eq:did}
+  & Controlled synthetic sessions \\
+Capacity is matched & Training histories and checkpoints
+  & Same architecture and budget; different targets \\
+Retrieval mediates accuracy & Fig.~\ref{fig:diagnostics} and Table~\ref{tab:mechanism}
+  & Evaluator-known diagnostics \\
+More memory cannot repair mismatch & Fig.~\ref{fig:budget}
+  & $B\in[8,64]$, $k=5$ \\
+Time decay helps severe early drift & Fig.~\ref{fig:drift}
+  & Harms mild and late regimes \\
+Artifact is internally complete & Nine audit invariants and SHA-256 hashes
+  & Integrity is not external replication \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+From the repository root:
+\begin{verbatim}
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+pip install -e .
+python -m pytest
+python -m decision_memory.experiment \
+  --config configs/main.json --output artifacts/main --force-train
+python -m decision_memory.audit \
+  --config configs/main.json --artifacts artifacts/main
+\end{verbatim}
+
+The retained Windows/CUDA run took 1,082.9 seconds (18.0 minutes) on an NVIDIA
+RTX 4070 Ti SUPER with PyTorch 2.5.1+cu121. CPU execution is supported but
+slower. The base checkpoint is downloaded from Hugging Face on first use.
+
+\section{Retained Artifact Map}
+
+\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule
+Path & Contents \\
+\midrule
+\code{configs/main.json} & Frozen experimental grid \\
+\code{artifacts/model/} & Both cross-encoder weights and training histories \\
+\code{artifacts/main/episode\_results.csv} & All 319,872 decisions \\
+\code{artifacts/main/seed\_summary.csv} & Independent seed-level units \\
+\code{artifacts/main/hypothesis\_tests.json} & Paired primary contrasts \\
+\code{artifacts/main/diagnostics.csv} & Mechanism correlations \\
+\code{artifacts/main/integrity\_audit.json} & Invariants and SHA-256 hashes \\
+\code{PROTOCOL.md} & Frozen estimands and claim boundaries \\
+\code{CARDS.md} & Intended use, risks, and non-claims \\
+\bottomrule
+\end{tabularx}
+
+\end{document}
