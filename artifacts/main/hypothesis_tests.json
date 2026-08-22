@@ -1,0 +1,53 @@
+[
+  {
+    "estimate": 0.010629251700680279,
+    "ci_low": -0.004251700680272095,
+    "ci_high": 0.025085034013605456,
+    "n_pairs": 12,
+    "method_a": "decision",
+    "method_b": "semantic",
+    "experiment": "mismatch",
+    "mismatch": 0.0
+  },
+  {
+    "estimate": 0.6636904761904762,
+    "ci_low": 0.6454081632653063,
+    "ci_high": 0.6828231292517007,
+    "n_pairs": 12,
+    "method_a": "decision",
+    "method_b": "semantic",
+    "experiment": "mismatch",
+    "mismatch": 1.0
+  },
+  {
+    "estimate": 0.653061224489796,
+    "ci_low": 0.6301020408163265,
+    "ci_high": 0.6785714285714285,
+    "n_pairs": 12,
+    "contrast": "difference_in_differences",
+    "method_a": "decision",
+    "method_b": "semantic",
+    "low_mismatch": 0.0,
+    "high_mismatch": 1.0
+  },
+  {
+    "estimate": 0.11197916666666667,
+    "ci_low": 0.0703125,
+    "ci_high": 0.15364583333333334,
+    "n_pairs": 12,
+    "method_a": "temporal_decision",
+    "method_b": "decision",
+    "experiment": "drift",
+    "drift_fraction": 1.0
+  },
+  {
+    "estimate": 0.15625,
+    "ci_low": 0.08854166666666667,
+    "ci_high": 0.22395833333333334,
+    "n_pairs": 12,
+    "method_a": "decision",
+    "method_b": "recency",
+    "experiment": "drift",
+    "drift_fraction": 1.0
+  }
+]

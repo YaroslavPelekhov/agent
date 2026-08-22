@@ -1,0 +1,37 @@
+{
+  "status": "pass",
+  "checks": {
+    "row_count": true,
+    "unique_row_keys": true,
+    "configuration_count": true,
+    "method_set": true,
+    "rows_per_method_configuration": true,
+    "time_bounds": true,
+    "binary_outcomes": true,
+    "budget_respected": true,
+    "seed_partitions_disjoint": true
+  },
+  "expected_configurations": 204,
+  "expected_rows": 279888,
+  "observed_rows": 279888,
+  "evaluated_steps_per_configuration": 196,
+  "methods": [
+    "no_memory",
+    "random",
+    "recency",
+    "semantic",
+    "decision",
+    "temporal_decision",
+    "oracle"
+  ],
+  "sha256": {
+    "configs\\main.json": "080592c4bd978db60157bc63610637f3b278260fd0197f9273fa23e82d19fe7d",
+    "artifacts\\main\\episode_results.csv": "214f3a58a6e12f29cfeece151dfd364bae47133384425db91d81cfe35418e0fb",
+    "artifacts\\main\\seed_summary.csv": "b4b9513ca249da4042eb52520bdb269a153485fbb730ec5edab17220de23c66f",
+    "artifacts\\main\\seed_phase_summary.csv": "f7b1f0176bf385ff0cf13bea39f1771743228c0374d78cd6900c080534fe9628",
+    "artifacts\\main\\diagnostics.csv": "345e7c87b455f653998f3bf4aded794dacaa9149ea7816990578a0ce33677be6",
+    "artifacts\\main\\hypothesis_tests.json": "48ffb4fa47c6d9e2aeb3186d6a4bb48ef140c50ade71e758ed60ae789bd60068",
+    "artifacts\\main\\run_manifest.json": "9e97d017e92cdcdec3b7875e7e4b7de543499875cf387fd9cd53c40457d20fd4",
+    "artifacts\\model\\utility_cross_encoder.pt": "f73180fe4e0bc96b1bccf8663f8e7ebba2f3bfdf8ae19f3c812e625084cf1bf0"
+  }
+}

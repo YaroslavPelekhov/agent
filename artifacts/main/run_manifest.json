@@ -1,0 +1,155 @@
+{
+  "config": {
+    "base_model": "google/bert_uncased_L-2_H-128_A-2",
+    "n_rules": 8,
+    "n_topics": 8,
+    "n_actions": 4,
+    "train_pairs": 12000,
+    "validation_pairs": 2000,
+    "train_epochs": 3,
+    "train_batch_size": 64,
+    "learning_rate": 3e-05,
+    "max_length": 128,
+    "sequence_length": 220,
+    "burn_in": 24,
+    "memory_budget": 32,
+    "retrieval_k": 5,
+    "mismatch_grid": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "budget_grid": [
+      8,
+      16,
+      32,
+      64
+    ],
+    "drift_grid": [
+      0.0,
+      0.25,
+      0.5,
+      1.0
+    ],
+    "test_seeds": [
+      101,
+      211,
+      307,
+      401,
+      503,
+      601,
+      701,
+      809,
+      907,
+      1009,
+      1103,
+      1201
+    ],
+    "development_seeds": [
+      9001,
+      9007,
+      9011,
+      9013
+    ],
+    "decay_candidates": [
+      4.0,
+      8.0,
+      16.0,
+      32.0,
+      64.0
+    ],
+    "bootstrap_draws": 10000,
+    "bootstrap_seed": 20260821
+  },
+  "training": {
+    "base_model": "google/bert_uncased_L-2_H-128_A-2",
+    "train_examples": 12000,
+    "validation_examples": 2000,
+    "positive_rate_train": 0.5683333333333334,
+    "best_validation_accuracy": 0.89,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 0.5787680267492931,
+        "validation_loss": 0.2800108375549316,
+        "validation_accuracy": 0.8735
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.34566533891359963,
+        "validation_loss": 0.2558174161911011,
+        "validation_accuracy": 0.876
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.3008890095551809,
+        "validation_loss": 0.24882474303245544,
+        "validation_accuracy": 0.89
+      }
+    ],
+    "device": "cuda"
+  },
+  "selected_decay_tau": 4.0,
+  "elapsed_seconds": 1350.1943979263306,
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "torch": "2.5.1+cu121",
+  "cuda_available": true,
+  "cuda_device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "git_commit": null,
+  "hypothesis_tests": [
+    {
+      "estimate": 0.010629251700680279,
+      "ci_low": -0.004251700680272095,
+      "ci_high": 0.025085034013605456,
+      "n_pairs": 12,
+      "method_a": "decision",
+      "method_b": "semantic",
+      "experiment": "mismatch",
+      "mismatch": 0.0
+    },
+    {
+      "estimate": 0.6636904761904762,
+      "ci_low": 0.6454081632653063,
+      "ci_high": 0.6828231292517007,
+      "n_pairs": 12,
+      "method_a": "decision",
+      "method_b": "semantic",
+      "experiment": "mismatch",
+      "mismatch": 1.0
+    },
+    {
+      "estimate": 0.653061224489796,
+      "ci_low": 0.6301020408163265,
+      "ci_high": 0.6785714285714285,
+      "n_pairs": 12,
+      "contrast": "difference_in_differences",
+      "method_a": "decision",
+      "method_b": "semantic",
+      "low_mismatch": 0.0,
+      "high_mismatch": 1.0
+    },
+    {
+      "estimate": 0.11197916666666667,
+      "ci_low": 0.0703125,
+      "ci_high": 0.15364583333333334,
+      "n_pairs": 12,
+      "method_a": "temporal_decision",
+      "method_b": "decision",
+      "experiment": "drift",
+      "drift_fraction": 1.0
+    },
+    {
+      "estimate": 0.15625,
+      "ci_low": 0.08854166666666667,
+      "ci_high": 0.22395833333333334,
+      "n_pairs": 12,
+      "method_a": "decision",
+      "method_b": "recency",
+      "experiment": "drift",
+      "drift_fraction": 1.0
+    }
+  ]
+}
