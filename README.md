@@ -81,6 +81,7 @@ The retained CUDA run took 18.0 minutes on an NVIDIA RTX 4070 Ti SUPER. A lightw
 - [Research report](REPORT.md) - web-readable companion with the full argument, estimands, results, mechanism checks, and limitations.
 - [Russian interview guide](INTERVIEW_GUIDE_RU.txt) - detailed technical explanation, implementation caveats, and prepared interview answers.
 - [Simple Russian explanation](INTERVIEW_GUIDE_SIMPLE_RU.txt) - all methods, formulas, figures, results, and future work in plain language.
+- [Russian chapter-by-chapter companion](ARTICLE_BY_CHAPTER_RU.txt) - follows the PDF structure section by section, including every formula, table, figure, and appendix.
 - [Frozen protocol](PROTOCOL.md) - interventions, partitions, primary contrasts, and claim boundaries.
 - [Reproducibility guide](REPRODUCIBILITY.md) - exact commands and evidence map.
 - [Model and data cards](CARDS.md) - intended use, data generation, risks, and non-claims.
