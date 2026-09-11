@@ -79,6 +79,7 @@ The retained CUDA run took 18.0 minutes on an NVIDIA RTX 4070 Ti SUPER. A lightw
 
 - [Canonical LaTeX report](paper/main.tex) - publication source for the main report; bibliography is in [`paper/references.bib`](paper/references.bib).
 - [Research report](REPORT.md) - web-readable companion with the full argument, estimands, results, mechanism checks, and limitations.
+- [Russian interview guide](INTERVIEW_GUIDE_RU.txt) - detailed technical explanation, implementation caveats, and prepared interview answers.
 - [Frozen protocol](PROTOCOL.md) - interventions, partitions, primary contrasts, and claim boundaries.
 - [Reproducibility guide](REPRODUCIBILITY.md) - exact commands and evidence map.
 - [Model and data cards](CARDS.md) - intended use, data generation, risks, and non-claims.
